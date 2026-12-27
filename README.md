@@ -1,13 +1,13 @@
 # 台湾 Civ 地图 —— 第一阶段：基础底图
 
-台湾（本岛、澎湖、金门、马祖）铺满 H3 res 7 六边形，共 8,050 格，可切换区域、地形、人口、所得四个图层。规格见 [SPEC.md](SPEC.md)。
+台湾（本岛、澎湖、金门、马祖）铺满 H3 res 7 六边形，共 8,050 格，可切换区域、选举、地形、人口、所得五个图层。规格见 [SPEC.md](SPEC.md)。
 
 ## 使用
 
 ```bash
 pip install -r requirements.txt
-python -I pipeline/fetch.py     # 下载原始数据到 raw/（约 230 MB，约 1 分钟）
-python -I pipeline/build.py     # 重建 web/data/hexes.json（约 10 秒）
+python -I pipeline/fetch.py     # 下载原始数据到 raw/（约 230 MB，约 30 秒）
+python -I pipeline/build.py     # 重建 web/data/ 下的资料（约 20 秒）
 python -I checks/verify.py      # 验收
 python -m http.server -d web    # 打开 http://localhost:8000
 ```
@@ -22,6 +22,7 @@ python -m http.server -d web    # 打开 http://localhost:8000
 | D2 | 海拔 | Copernicus GLO-30（聚合成约 90 m） | 官方 DEM 为 7507 |
 | D3 | 村里人口 | 2021 年 9 月，接口 ODRP014 | 77132 |
 | D4 | 村里所得中位数 | 110 年度（2021 年） | 103066 |
+| D6 | 村里级得票 | 2026 县市长、2024 总统 | [中选会选举资料库](https://db.cec.gov.tw/) |
 
 ### 与规格不同的地方
 
@@ -51,9 +52,16 @@ python -m http.server -d web    # 打开 http://localhost:8000
 - 人口按面积平均分摊，山区大村的人口会被摊到无人的高山上（TODO：按海拔或土地利用修正）
 - 所得是「每个纳税单位（户）综合所得总额」的村里中位数，再按人口加权平均，不是格子内真正的中位数；不申报的人不在内
 
-## 第二阶段接口
+## 选举图层
 
-`pipeline/out/hex_vill_weights.parquet`：`h3, VILLCODE, area_m2, vill_share, hex_share`。村里级得票数乘以 `vill_share` 再按 `h3` 加总即可。代码第 9 位是 `G` 的是补上的缺口地块，与原村里代码的对应见 `village_units.parquet`。这两个文件由 `build.py` 生成，不进 git。
+- 村里得票按面积分摊到格子（`pipeline/08_election.py`），输出 `web/data/elections.json`。每位候选人的格子加总都与中选会县市合计核对过
+- 颜色是该格得票最高者的政党，越暗表示差距越小。县市长选举只比较该格所属县市的候选人
+- 几个村合并开票的（连江、金门等）按村名拆开，按人口分。村界版本之后新设的里（2026 年 83 个，2024 年 40 个）在同乡镇内分摊，这些地方只有乡镇级的准确度
+- **云林县、花莲县是验票前的票数**：中选会 2026-12-18 公告了更正值，但选举资料库尚未更新。当选人不变，更正值写在页面提示里。资料库更新后重新下载、重建，并删掉 `08_election.py` 里对应的 `notes`
+
+再加一场选举：在 `fetch.py` 的 `ELECTIONS` 填主题代码（见 `https://db.cec.gov.tw/static/elections/list/ELC_C1.json` 等清单），在 `08_election.py` 的 `META` 加说明。
+
+对照表 `pipeline/out/hex_vill_weights.parquet`（`h3, VILLCODE, area_m2, vill_share, hex_share`）由 `build.py` 生成，不进 git。代码第 9 位是 `G` 的是补上的缺口地块。
 
 ## 授权
 

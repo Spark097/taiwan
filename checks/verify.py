@@ -70,5 +70,17 @@ check("没有被完全围住的空格", not holes, f"{len(holes)} 个")
 covered = part.area.sum() / land.area.sum()
 check("陆地覆盖率 > 99%", covered > 0.99, f"{covered:.2%}，其余是不足半格的海岸碎片")
 
+# 5 选举：格子加总与中选会公布的县市合计逐一核对
+for key, e in json.loads((ROOT / "web/data/elections.json").read_text(encoding="utf-8")).items():
+    got = [0.0] * len(e["candidates"])
+    for votes in e["hexes"].values():
+        for i, n in votes:
+            got[i] += n
+    official = pd.read_csv(ROOT / f"raw/D6_election/{key}_county.csv")
+    worst = max(abs(g - c["votes"]) / c["votes"] for g, c in zip(got, e["candidates"]))
+    check(f"{e['name']}：每位候选人得票误差 < 0.5%",
+          worst < 0.005 and official["ticket_num"].sum() == sum(c["votes"] for c in e["candidates"]) and set(e["hexes"]) <= cells,
+          f"{len(got)} 人，最大误差 {worst:.3%}，合计 {sum(got):,.0f} 票，覆盖 {len(e['hexes'])} 格")
+
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))
