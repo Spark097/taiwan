@@ -12,7 +12,7 @@ python -I checks/verify.py      # 验收
 python -m http.server -d web    # 打开 http://localhost:8000
 ```
 
-`web/` 是纯静态目录，前端库已放在 `web/vendor/`，推到 `main` 后由 `.github/workflows/pages.yml` 自动部署到 GitHub Pages（仓库 Settings → Pages 的 Source 须选 GitHub Actions）。只有底图图块来自 CARTO，连不上时显示纯色背景，格子不受影响。
+`web/` 是纯静态目录，前端库已放在 `web/vendor/`，推到 `main` 后由 `.github/workflows/pages.yml` 自动部署到 GitHub Pages（仓库 Settings → Pages 的 Source 须选 GitHub Actions）。底图是仓库自带的周边陆地轮廓，运行时不依赖任何外部服务。县市界常驻显示，放大后显示乡镇界和乡镇名。
 
 ## 数据
 
@@ -56,4 +56,4 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ## 授权
 
-政府资料依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)使用。GLO-30：© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved。底图 © OpenStreetMap contributors © CARTO。`web/vendor/` 内各库的授权见同目录 LICENSE 文件。
+政府资料依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)使用。GLO-30：© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved。周边陆地轮廓来自 Natural Earth（公有领域）。`web/vendor/` 内各库的授权见同目录 LICENSE 文件。

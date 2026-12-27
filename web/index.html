@@ -87,15 +87,15 @@ const quantile = (sorted, q) => {
 
 const map = new maplibregl.Map({
   container: 'map', attributionControl: false,
-  bounds: [[119.9, 21.8], [122.1, 25.4]], fitBoundsOptions: { padding: 30 },
+  bounds: [[118.1, 21.8], [122.1, 26.4]], fitBoundsOptions: { padding: 30 },
   minZoom: 5, maxZoom: 13,
   style: {
     version: 8,
-    sources: { base: { type: 'raster', tileSize: 256, maxzoom: 19,
-      tiles: ['a', 'b', 'c'].map(s => `https://${s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png`) } },
+    sources: { land: { type: 'geojson', data: 'data/land.json' } },
     layers: [
-      { id: 'bg', type: 'background', paint: { 'background-color': '#0e1116' } },
-      { id: 'base', type: 'raster', source: 'base' }]
+      { id: 'sea', type: 'background', paint: { 'background-color': '#0b1a2b' } },
+      { id: 'land', type: 'fill', source: 'land', paint: { 'fill-color': '#262b32' } },
+      { id: 'coast', type: 'line', source: 'land', paint: { 'line-color': '#3f4854', 'line-width': 1 } }]
   }
 });
 map.dragRotate.disable();
@@ -128,6 +128,55 @@ function start({ meta, hexes }) {
 
   let layer = color[location.hash.slice(1)] ? location.hash.slice(1) : 'terrain';
   let pinned = null;
+
+  // 沿格子边缘画行政界：相邻两格的县市（或乡镇）不同，就画它们共用的那条边
+  const byId = new Map(hexes.map(h => [h.h3, h]));
+  const countyEdges = [], townEdges = [];
+  for (const h of hexes) {
+    for (const n of h3.gridDisk(h.h3, 1)) {
+      const o = byId.get(n);
+      if (!o || h.h3 >= n || (o.county === h.county && o.town === h.town)) continue;
+      const path = h3.directedEdgeToBoundary(h3.cellsToDirectedEdge(h.h3, n)).map(([lat, lng]) => [lng, lat]);
+      (o.county === h.county ? townEdges : countyEdges).push(path);
+    }
+  }
+  // 名称放在离区域重心最近的格子上，保证落在区域内
+  const labels = key => {
+    const groups = new Map();
+    for (const h of hexes) {
+      const [lat, lng] = h3.cellToLatLng(h.h3), k = key(h);
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push({ lng, lat, h });
+    }
+    return [...groups.values()].map(g => {
+      const x = g.reduce((s, c) => s + c.lng, 0) / g.length, y = g.reduce((s, c) => s + c.lat, 0) / g.length;
+      const d = c => (c.lng - x) ** 2 + (c.lat - y) ** 2;
+      const best = g.reduce((a, b) => d(b) < d(a) ? b : a);
+      return { position: [best.lng, best.lat], county: best.h.county, town: best.h.town, size: g.length };
+    });
+  };
+  const countyLabels = labels(h => h.county), townLabels = labels(h => h.county + h.town);
+  townLabels.sort((a, b) => b.size - a.size);
+  // 乡镇名挤在一起时，只留格子多的那个，继续放大会全部出现
+  function visibleTowns() {
+    const kept = [];
+    for (const d of townLabels) {
+      const { x, y } = map.project(d.position);
+      if (kept.every(k => Math.abs(k.x - x) > 42 || Math.abs(k.y - y) > 16)) kept.push({ x, y, d });
+    }
+    return kept.map(k => k.d);
+  }
+  const TOWN_ZOOM = 8.6;   // 放大到这一级才显示乡镇界和乡镇名
+  // 面积小、紧挨着大县的几个市，名称往旁边挪，避免叠在一起（像素）
+  const NUDGE = { '嘉義市': [-14, -9], '嘉義縣': [22, 10], '基隆市': [24, -8], '台北市': [-6, -4], '新北市': [4, 12], '新竹市': [-16, 0] };
+  const text = (id, data, field, size) => new deck.TextLayer({
+    id, data, getPosition: d => d.position, getText: d => d[field], getSize: size,
+    getPixelOffset: d => field === 'county' && NUDGE[d.county] || [0, 0],
+    characterSet: 'auto',
+    fontFamily: 'system-ui, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif',
+    fontWeight: 600, getColor: [255, 255, 255], fontSettings: { sdf: true, fontSize: 48, buffer: 8 },
+    outlineWidth: 4, outlineColor: [10, 14, 20, 255], pickable: false
+  });
   const overlay = new deck.MapLibreOverlay({ interleaved: false, layers: [] });
   map.addControl(overlay);
 
@@ -137,6 +186,15 @@ function start({ meta, hexes }) {
        <dt>海拔</dt><dd>${fmt(h.elev, ' m')}</dd><dt>坡度</dt><dd>${fmt(h.slope, '°', 1)}</dd>
        <dt>人口</dt><dd>${fmt(h.pop, ' 人')}</dd>
        <dt>所得中位数</dt><dd>${fmt(h.income_median, ' 千元')}</dd></dl>`;
+
+  let near = map.getZoom() >= TOWN_ZOOM;
+  map.on('zoom', () => {
+    if (near !== (map.getZoom() >= TOWN_ZOOM)) { near = !near; render(); }
+  });
+  map.on('zoomend', () => near && render());
+  const border = (id, data, color, width) => new deck.PathLayer({
+    id, data, getPath: d => d, getColor: color, widthUnits: 'pixels', getWidth: width, capRounded: true, pickable: false
+  });
 
   function render() {
     overlay.setProps({
@@ -158,11 +216,15 @@ function start({ meta, hexes }) {
           pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 90],
           updateTriggers: { getFillColor: layer }
         }),
+        near && border('town-border', townEdges, [10, 14, 20, 230], 2),
+        border('county-border-casing', countyEdges, [10, 14, 20, 255], 4.5),
+        border('county-border', countyEdges, [255, 255, 255], 2),
         new deck.H3HexagonLayer({
           id: 'pin', data: pinned ? [pinned] : [], getHexagon: h => h.h3, highPrecision: true,
           extruded: false, filled: false, stroked: true, getLineColor: [255, 255, 255],
           lineWidthUnits: 'pixels', getLineWidth: 2.5, pickable: false
-        })]
+        }),
+        near ? text('town-label', visibleTowns(), 'town', 13) : text('county-label', countyLabels, 'county', 15)]
     });
   }
 
@@ -219,7 +281,7 @@ function start({ meta, hexes }) {
   $('credit').innerHTML = '资料来源：' + Object.values(meta.sources).map(s =>
       `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>（${esc(s.version)}${s.credit ? '；' + esc(s.credit) : ''}）`).join('、')
     + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。'
-    + '底图 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+    + '周边陆地轮廓：Natural Earth。';
   setLayer(layer);
   window.__civ = { map, hexes };
 }

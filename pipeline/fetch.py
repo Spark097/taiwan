@@ -19,6 +19,7 @@ from pathlib import Path
 
 RAW = Path(__file__).resolve().parent.parent / "raw"
 ATLAS = "https://registry.npmjs.org/taiwan-atlas/-/taiwan-atlas-2021.9.20.tgz"
+LAND = "https://registry.npmjs.org/world-atlas/-/world-atlas-2.0.2.tgz"   # Natural Earth，公有领域
 POP = "https://www.ris.gov.tw/rs-opendata/api/v1/datastore/ODRP014/{ym}?page={page}"
 INCOME = "https://www.fia.gov.tw/WEB/fia/ias/ias{y}/{y}_165-9.csv"
 GLO30 = "https://copernicus-dem-30m.s3.amazonaws.com/{n}/{n}.tif"
@@ -50,6 +51,11 @@ def fetch_boundary():
         (folder / "villages-10t.json").write_bytes(t.extractfile("package/villages-10t.json").read())
     return {"name": "村里界圖(TWD97經緯度)", "version": "2021-09，经 taiwan-atlas 简化",
             "url": "https://data.gov.tw/dataset/7438"}
+
+
+def fetch_land():
+    with tarfile.open(fileobj=io.BytesIO(get(LAND))) as t:
+        (RAW / "D5_land" / "land-10m.json").write_bytes(t.extractfile("package/land-10m.json").read())
 
 
 def fetch_population(ym):
@@ -93,12 +99,13 @@ def main():
     a.add_argument("--pop", default="11009", help="人口统计年月（民国 yyymm）")
     a.add_argument("--income", default="110", help="所得年度（民国）")
     a = a.parse_args()
-    for d in ("D1_village_boundary", "D2_dem100", "D2b_glo30", "D3_population", "D4_income"):
+    for d in ("D1_village_boundary", "D2_dem100", "D2b_glo30", "D3_population", "D4_income", "D5_land"):
         (RAW / d).mkdir(parents=True, exist_ok=True)
     s = {"D1": fetch_boundary(), "D3": fetch_population(a.pop), "D4": fetch_income(a.income)}
     if any(p.suffix.lower() in {".tif", ".tiff", ".grd", ".asc"} for p in (RAW / "D2_dem100").rglob("*")):
         s["D2"] = {"name": "內政部100公尺網格數值地形模型資料", "version": "2014 上架", "url": "https://data.gov.tw/dataset/7507"}
     s["D2b"] = fetch_glo30()
+    fetch_land()
     (RAW / "sources.json").write_text(json.dumps(dict(sorted(s.items())), ensure_ascii=False, indent=2), encoding="utf-8")
     print("完成")
 
