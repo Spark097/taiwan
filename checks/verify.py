@@ -113,5 +113,10 @@ bad = [e["title"] for e in ev["events"] if not e["sources"] or not e["places"] o
 check("历史事件都有出处和地点，且按年份排列", not bad and len(set(ids)) == len(ids)
       and [e["year"] for e in ev["events"]] == sorted(e["year"] for e in ev["events"]), f"{len(ids)} 件；不符 {bad}")
 
+starts = [[x["from"] for x in ev[k]] for k in ("periods", "rulers")]
+days = [e["at"] for e in ev["events"]]
+check("每件事都查得到当时的时代和执政者", all(x == sorted(x) and x[0] <= min(days) for x in starts)
+      and all(len(a) == 10 and int(a[:4]) == e["year"] for a, e in zip(days, ev["events"])), f"{len(ev['rulers'])} 任")
+
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))

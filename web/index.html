@@ -51,6 +51,12 @@
   #tour button:hover { background:#2a3340; } #tour button[disabled] { opacity:.3; pointer-events:none; }
   #tour .line { flex:1; min-width:0; } #tour .line div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #tour .line span { color:var(--dim); font-size:12px; margin-left:8px; }
+  #reign { left:322px; top:12px; max-width:calc(100vw - 600px); padding:9px 14px; z-index:2; }
+  #reign .row { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 16px; }
+  .touring #reign { max-width:calc(100vw - 340px); }
+  #reign .when { color:var(--dim); font-size:12px; } #reign b { font-size:15px; }
+  #reign .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; } #reign .note { color:var(--dim); font-size:12px; }
+  #tour .strip { display:flex; height:5px; margin:3px 8px 0; border-radius:3px; overflow:hidden; } #tour .strip i { flex:1; }
   #tour input { width:100%; margin:4px 0 0; accent-color:#ffc53d; }
   .touring #events, .touring #legend, .touring #layers { display:none; }
   #events > button { all:unset; cursor:pointer; padding:9px 14px; font-weight:600; display:flex; justify-content:space-between; flex:none; }
@@ -79,6 +85,7 @@
   #credit summary { cursor:pointer; } #credit a { color:inherit; }
   #msg { left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 18px; }
   @media (max-width:700px) {
+    #reign, .touring #reign { left:12px; top:56px; max-width:180px; padding:7px 10px; } #reign .note { display:none; } .touring #reign { max-width:none; right:12px; }
     #tour { left:12px; right:12px; bottom:12px; } .touring #left { bottom:86px; } .touring #credit { display:none; }
     #title p { display:none; } #title { padding:6px 10px; } #title h1 { font-size:14px; }
     #layers button { padding:7px 9px; }
@@ -100,6 +107,7 @@
   <div id="pin" class="panel info"></div>
 </div>
 <div id="tip" class="panel info"></div>
+<div id="reign" class="panel" aria-live="polite"></div>
 <div id="tour" class="panel"></div>
 <details id="credit" class="panel"><summary>资料来源</summary><div></div></details>
 <div id="msg" class="panel">载入中…</div>
@@ -260,7 +268,7 @@ function start({ meta, hexes }, elections, districts, history) {
   // 左右面板、底部时间轴会挡住地图，取景时让开
   const roomy = (extra = {}) => ({
     duration: 900, ...extra,
-    padding: innerWidth > 700 ? { left: 340, right: 260, top: 80, bottom: 100 } : { left: 30, right: 30, top: 70, bottom: innerHeight * 0.52 }
+    padding: innerWidth > 700 ? { left: 340, right: 260, top: 110, bottom: 100 } : { left: 30, right: 45, top: 180, bottom: innerHeight * 0.44 }
   });
 
   // ---------- 名称 ----------
@@ -301,6 +309,19 @@ function start({ meta, hexes }, elections, districts, history) {
   });
 
   // ---------- 历史事件 ----------
+  // 当时的时代与执政者：取起始日不晚于该日期的最后一条
+  const asOf = (list, day) => list.filter(x => x.from <= day).at(-1);
+  const rulerColor = x => x.party ? PARTY[x.party][1] : '#b58ad6';
+  const rulingParty = x => x.party ? PARTY[x.party][0] : '日本总督府（没有政党执政）';
+  let reign = '';
+  function drawReign() {
+    const e = state.tour ? state.tour.list[state.tour.i] : state.event, day = e ? e.at : '9999';
+    const p = asOf(history.periods, day), x = asOf(history.rulers, day);
+    const html = `<div class="row"><span class="when">${e ? `${e.year} 年当时` : '现在'}</span><span><b>${esc(p.name)}</b> <span class="when">${esc(p.span)}</span></span>
+      <span><span class="sw" style="background:${rulerColor(x)}"></span>执政 <b>${esc(rulingParty(x))}</b></span>
+      <span>${esc(x.role)} <b>${esc(x.name)}</b> <span class="when">${esc(x.span)}</span></span></div>${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}`;
+    if (html !== reign) $('reign').innerHTML = reign = html;
+  }
   const eraName = Object.fromEntries(history.eras.map(e => [e.id, e.name]));
   const shownEvents = () => state.era === 'none' ? [] : history.events.filter(e => state.era === 'all' || e.era === state.era);
   const pins = () => shownEvents().flatMap(e => e.places.map(p => ({ e, position: [p.lng, p.lat], place: p.name, town: p.town, text: e.title })));
@@ -332,6 +353,7 @@ function start({ meta, hexes }, elections, districts, history) {
   });
 
   function render() {
+    drawReign();
     const near = map.getZoom() >= TOWN_ZOOM, byHex = unit() === 'hex', byTown = unit() === 'town';
     const { tour, pin } = state, focus = pin?.county;
     const stop = tour ? new Map(tour.list.map((e, i) => [e, i])) : null;
@@ -510,7 +532,8 @@ function start({ meta, hexes }, elections, districts, history) {
       <button data-go="play" aria-label="${tour.playing ? '暂停' : '开车'}">${tour.playing ? '⏸' : '▶'}</button>
       <button data-go="next" aria-label="下一站" ${tour.i < n ? '' : 'disabled'}>⏭</button>
       <div class="line"><div><b>${e.year}</b> ${esc(e.title)}<span>第 ${tour.i + 1} / ${n + 1} 站</span></div>
-        <input type="range" min="0" max="${n}" value="${tour.i}" aria-label="时间线"></div>
+        <input type="range" min="0" max="${n}" value="${tour.i}" aria-label="时间线">
+        <div class="strip" title="当时的执政者">${tour.list.map(v => `<i style="background:${rulerColor(asOf(history.rulers, v.at))}"></i>`).join('')}</div></div>
       <button data-go="end" aria-label="下车">✕</button>`;
     const go = {
       prev: () => jump(tour.i - 1), next: () => tour.leg ? jump(tour.i + 1) : ride(tour.i + 1), end: endTour,
