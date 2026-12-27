@@ -50,7 +50,7 @@
 <div id="map"></div>
 <div id="title" class="panel"><h1>台湾 Civ 地图</h1><p id="stat"></p></div>
 <div id="layers" class="panel" role="group" aria-label="图层">
-  <button data-layer="terrain">地形</button><button data-layer="pop">人口</button><button data-layer="income">所得</button>
+  <button data-layer="region">区域</button><button data-layer="terrain">地形</button><button data-layer="pop">人口</button><button data-layer="income">所得</button>
 </div>
 <div id="legend" class="panel"></div>
 <div id="tip" class="panel info"></div>
@@ -67,6 +67,9 @@ const TERRAIN = { plain:['平原','#199e70'], hill:['丘陵','#c98500'], mountai
 // 单一色相，暗底上由暗到亮
 const BLUE = ['#0e3d7e','#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'];
 const ORANGE = ['#4a2206','#743509','#a34a0c','#d0621a','#ec8644','#f6b184','#fddcc6'];
+// 区域图层只求相邻的分得开，颜色本身没有含义，名称以地图标注为准
+const HUES = [212, 28, 150, 275, 48, 335, 185];
+const SHADES = [[62, 46], [52, 32], [58, 60], [45, 39]];   // 同一县市内各乡镇的 [饱和度, 亮度]
 const NODATA = [90, 97, 107, 120];
 const $ = id => document.getElementById(id);
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -74,6 +77,13 @@ const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';')
 const fmt = (v, unit = '', d = 0) => v == null ? '无资料'
   : v.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }) + unit;
 
+function hsl(h, s, l) {
+  const f = n => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+  };
+  return [f(0), f(8), f(4)];
+}
 function ramp(stops, t) {
   t = Math.min(1, Math.max(0, t)) * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i;
@@ -126,15 +136,46 @@ function start({ meta, hexes }) {
     income: h => h.income_median == null ? NODATA : ramp(ORANGE, incT(h.income_median))
   };
 
-  let layer = color[location.hash.slice(1)] ? location.hash.slice(1) : 'terrain';
+  // 贪心着色：每个区域选相邻区域没用过的颜色，优先用得最少的
+  function paint(regionOf, count, allowed = () => true) {
+    const near = new Map(), used = new Map(), tally = Array(count).fill(0);
+    for (const h of hexes) {
+      const a = regionOf(h);
+      if (!near.has(a)) near.set(a, new Set());
+      for (const n of h3.gridDisk(h.h3, 2)) {
+        const o = hexById.get(n);
+        if (o && regionOf(o) !== a && allowed(h, o)) near.get(a).add(regionOf(o));
+      }
+    }
+    for (const a of [...near.keys()].sort((x, y) => near.get(y).size - near.get(x).size)) {
+      const clash = Array(count).fill(0);
+      near.get(a).forEach(b => used.has(b) && clash[used.get(b)]++);
+      let best = 0;
+      for (let c = 1; c < count; c++) {
+        if (clash[c] < clash[best] || (clash[c] === clash[best] && tally[c] < tally[best])) best = c;
+      }
+      used.set(a, best);
+      tally[best]++;
+    }
+    return used;
+  }
+  const hexById = new Map(hexes.map(h => [h.h3, h]));
+  const townKey = h => h.county + h.town;
+  const countyHue = paint(h => h.county, HUES.length);
+  const townShade = paint(townKey, SHADES.length, (a, b) => a.county === b.county);
+  color.region = h => {
+    const [sat, light] = SHADES[townShade.get(townKey(h))];
+    return hsl(HUES[countyHue.get(h.county)], sat / 100, light / 100);
+  };
+
+  let layer = color[location.hash.slice(1)] ? location.hash.slice(1) : 'region';
   let pinned = null;
 
   // 沿格子边缘画行政界：相邻两格的县市（或乡镇）不同，就画它们共用的那条边
-  const byId = new Map(hexes.map(h => [h.h3, h]));
   const countyEdges = [], townEdges = [];
   for (const h of hexes) {
     for (const n of h3.gridDisk(h.h3, 1)) {
-      const o = byId.get(n);
+      const o = hexById.get(n);
       if (!o || h.h3 >= n || (o.county === h.county && o.town === h.town)) continue;
       const path = h3.directedEdgeToBoundary(h3.cellsToDirectedEdge(h.h3, n)).map(([lat, lng]) => [lng, lat]);
       (o.county === h.county ? townEdges : countyEdges).push(path);
@@ -166,7 +207,7 @@ function start({ meta, hexes }) {
     }
     return kept.map(k => k.d);
   }
-  const TOWN_ZOOM = 8.6;   // 放大到这一级才显示乡镇界和乡镇名
+  const TOWN_ZOOM = 8.6;   // 放大到这一级，名称从县市换成乡镇
   // 面积小、紧挨着大县的几个市，名称往旁边挪，避免叠在一起（像素）
   const NUDGE = { '嘉義市': [-14, -9], '嘉義縣': [22, 10], '基隆市': [24, -8], '台北市': [-6, -4], '新北市': [4, 12], '新竹市': [-16, 0] };
   const text = (id, data, field, size) => new deck.TextLayer({
@@ -216,7 +257,7 @@ function start({ meta, hexes }) {
           pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 90],
           updateTriggers: { getFillColor: layer }
         }),
-        near && border('town-border', townEdges, [10, 14, 20, 230], 2),
+        border('town-border', townEdges, [10, 14, 20, 230], near ? 2.5 : 1.3),
         border('county-border-casing', countyEdges, [10, 14, 20, 255], 4.5),
         border('county-border', countyEdges, [255, 255, 255], 2),
         new deck.H3HexagonLayer({
@@ -245,6 +286,11 @@ function start({ meta, hexes }) {
 
   function legend() {
     const missing = k => hexes.filter(h => h[k] == null).length;
+    if (layer === 'region') {
+      return `<h2>行政区域</h2><div class="note" style="margin:0">${countyLabels.length} 个县市 · ${townLabels.length} 个乡镇市区</div>
+        <div class="note">不同色系 = 不同县市<br>同色系深浅 = 不同乡镇市区<br>放大可看乡镇名</div>
+        <div class="note">台中市中區，高雄市前金、新興、鹽埕區比一格还小，并入邻区显示</div>`;
+    }
     if (layer === 'terrain') {
       const n = k => hexes.filter(h => h.terrain === k).length;
       const rule = { plain: '其余', hill: '200–1000 m 或坡度 > 8°', mountain: '> 1000 m' };

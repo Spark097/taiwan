@@ -1,6 +1,6 @@
 # 台湾 Civ 地图 —— 第一阶段：基础底图
 
-台湾（本岛、澎湖、金门、马祖）铺满 H3 res 7 六边形，共 8,050 格，可切换地形、人口、所得三个图层。规格见 [SPEC.md](SPEC.md)。
+台湾（本岛、澎湖、金门、马祖）铺满 H3 res 7 六边形，共 8,050 格，可切换区域、地形、人口、所得四个图层。规格见 [SPEC.md](SPEC.md)。
 
 ## 使用
 
@@ -12,7 +12,7 @@ python -I checks/verify.py      # 验收
 python -m http.server -d web    # 打开 http://localhost:8000
 ```
 
-`web/` 是纯静态目录，前端库已放在 `web/vendor/`，推到 `main` 后由 `.github/workflows/pages.yml` 自动部署到 GitHub Pages（仓库 Settings → Pages 的 Source 须选 GitHub Actions）。底图是仓库自带的周边陆地轮廓，运行时不依赖任何外部服务。县市界常驻显示，放大后显示乡镇界和乡镇名。
+`web/` 是纯静态目录，前端库已放在 `web/vendor/`，推到 `main` 后由 `.github/workflows/pages.yml` 自动部署到 GitHub Pages（仓库 Settings → Pages 的 Source 须选 GitHub Actions）。底图是仓库自带的周边陆地轮廓，运行时不依赖任何外部服务。县市界和乡镇界常驻显示，放大后名称从县市换成乡镇。「区域」图层里每个县市一个色系，相邻乡镇深浅不同。
 
 ## 数据
 
@@ -47,6 +47,7 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ## 已知限制
 
+- 每格只归到占地最大的一个乡镇市区。台中市中區、高雄市前金區、新興區、鹽埕區比一格还小，没有自己的格子；人口和所得仍计入所在格
 - 人口按面积平均分摊，山区大村的人口会被摊到无人的高山上（TODO：按海拔或土地利用修正）
 - 所得是「每个纳税单位（户）综合所得总额」的村里中位数，再按人口加权平均，不是格子内真正的中位数；不申报的人不在内
 
