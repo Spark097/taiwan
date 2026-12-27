@@ -45,6 +45,14 @@
   #left { position:absolute; z-index:2; left:12px; top:76px; bottom:12px; width:290px; display:flex; flex-direction:column; gap:10px; pointer-events:none; }
   #left > .panel { position:relative; pointer-events:auto; }
   #events { display:flex; flex-direction:column; min-height:44px; max-height:100%; flex:0 1 auto; overflow:hidden; }
+  #events > .ride { background:#ffc53d; color:#111; justify-content:center; margin:0 12px 10px; padding:6px; border-radius:8px; }
+  #tour { display:none; align-items:center; gap:6px; left:340px; right:220px; bottom:12px; padding:8px 12px; z-index:3; }
+  #tour button { all:unset; cursor:pointer; width:34px; height:34px; text-align:center; border-radius:8px; font-size:15px; }
+  #tour button:hover { background:#2a3340; } #tour button[disabled] { opacity:.3; pointer-events:none; }
+  #tour .line { flex:1; min-width:0; } #tour .line div { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #tour .line span { color:var(--dim); font-size:12px; margin-left:8px; }
+  #tour input { width:100%; margin:4px 0 0; accent-color:#ffc53d; }
+  .touring #events, .touring #legend, .touring #layers { display:none; }
   #events > button { all:unset; cursor:pointer; padding:9px 14px; font-weight:600; display:flex; justify-content:space-between; flex:none; }
   #events.closed .body { display:none; }
   #events .body { display:flex; flex-direction:column; min-height:0; }
@@ -71,6 +79,7 @@
   #credit summary { cursor:pointer; } #credit a { color:inherit; }
   #msg { left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 18px; }
   @media (max-width:700px) {
+    #tour { left:12px; right:12px; bottom:12px; } .touring #left { bottom:86px; } .touring #credit { display:none; }
     #title p { display:none; } #title { padding:6px 10px; } #title h1 { font-size:14px; }
     #layers button { padding:7px 9px; }
     #legend { width:170px; padding:8px 10px; } #legend .opt, #legend .note { display:none; } #legend .seg button { font-size:11px; }
@@ -91,6 +100,7 @@
   <div id="pin" class="panel info"></div>
 </div>
 <div id="tip" class="panel info"></div>
+<div id="tour" class="panel"></div>
 <details id="credit" class="panel"><summary>资料来源</summary><div></div></details>
 <div id="msg" class="panel">载入中…</div>
 
@@ -125,9 +135,11 @@ const quantile = (sorted, q) => {
   return sorted[i] + ((sorted[i + 1] ?? sorted[i]) - sorted[i]) * (p - i);
 };
 
+const HOME = innerWidth > 700 ? [[118.2, 21.8], [122.1, 26.4]] : [[119.3, 20.6], [122.1, 25.6]];
+const HOME_FIT = { padding: innerWidth > 700 ? { left: 240, right: 200, top: 20, bottom: 20 } : 20 };
 const map = new maplibregl.Map({
   container: 'map', attributionControl: false,
-  bounds: innerWidth > 700 ? [[118.2, 21.8], [122.1, 26.4]] : [[119.3, 20.6], [122.1, 25.6]], fitBoundsOptions: { padding: innerWidth > 700 ? { left: 240, right: 200, top: 20, bottom: 20 } : 20 },
+  bounds: HOME, fitBoundsOptions: HOME_FIT,
   minZoom: 5, maxZoom: 13,
   style: {
     version: 8,
@@ -161,7 +173,7 @@ function start({ meta, hexes }, elections, districts, history) {
   const state = {
     layer: LAYERS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'election',
     unit: 'town',              // town 乡镇市区 | county 县市 | hex 格子
-    election: 'mayor2026', pin: null, event: null, era: 'all'
+    election: 'mayor2026', pin: null, event: null, era: 'all', hover: null, tour: null
   };
   // 地形按区平均没有意义，一律看格子
   const unit = () => state.layer === 'terrain' ? 'hex' : state.unit;
@@ -212,27 +224,44 @@ function start({ meta, hexes }, elections, districts, history) {
     pop: r => r.pop == null ? NODATA : ramp(BLUE, popT(r)),
     terrain: h => h.terrain ? rgb(TERRAIN[h.terrain][1]) : NODATA
   };
+  const FADE = [20, 30, 44];   // 选中一个区时，其他县市退到背景
   let cache = new Map();
   const colorOf = h => {
+    if (state.tour) return [58, 72, 92];   // 坐火车时底图用素色，让铁轨突出
     const r = recordOf(h);
     if (!cache.has(r.id)) cache.set(r.id, fill[state.layer](r));
-    return cache.get(r.id);
+    const c = cache.get(r.id);
+    return state.pin && h.county !== state.pin.county ? c.slice(0, 3).map((v, k) => Math.round(v * 0.22 + FADE[k] * 0.78)) : c;
   };
 
   // ---------- 边界：沿格子边缘，相邻两格所属不同就画它们共用的那条边 ----------
   const edge = (a, b) => h3.directedEdgeToBoundary(h3.cellsToDirectedEdge(a, b)).map(([lat, lng]) => [lng, lat]);
-  const countyEdges = [], townEdges = [];
+  const countyEdges = [], townEdges = [], townEdgesOf = new Map(), outlines = new Map();
   for (const h of hexes) {
     for (const n of h3.gridDisk(h.h3, 1)) {
       const o = hexById.get(n);
       if (!o || h.h3 >= n || (o.county === h.county && o.town === h.town)) continue;
-      (o.county === h.county ? townEdges : countyEdges).push(edge(h.h3, n));
+      const path = edge(h.h3, n);
+      if (o.county !== h.county) { countyEdges.push(path); continue; }
+      townEdges.push(path);
+      if (!townEdgesOf.has(h.county)) townEdgesOf.set(h.county, []);
+      townEdgesOf.get(h.county).push(path);
     }
   }
   function outline(r) {
-    const mine = new Set(hexes.filter(h => r.h3 ? h === r : h.county === r.county && (!r.town || h.town === r.town)).map(h => h.h3));
-    return [...mine].flatMap(c => h3.gridDisk(c, 1).filter(n => !mine.has(n)).map(n => edge(c, n)));
+    if (!outlines.has(r.id)) {
+      const mine = new Set((r.h3 ? [r] : hexes.filter(h => h.county === r.county && (!r.town || h.town === r.town))).map(h => h.h3));
+      outlines.set(r.id, [...mine].flatMap(c => h3.gridDisk(c, 1).filter(n => !mine.has(n)).map(n => edge(c, n))));
+    }
+    return outlines.get(r.id);
   }
+  const boundsOf = pts => [[Math.min(...pts.map(p => p[0])), Math.min(...pts.map(p => p[1]))],
+    [Math.max(...pts.map(p => p[0])), Math.max(...pts.map(p => p[1]))]];
+  // 左右面板、底部时间轴会挡住地图，取景时让开
+  const roomy = (extra = {}) => ({
+    duration: 900, ...extra,
+    padding: innerWidth > 700 ? { left: 340, right: 260, top: 80, bottom: 100 } : { left: 30, right: 30, top: 70, bottom: innerHeight * 0.52 }
+  });
 
   // ---------- 名称 ----------
   function labels(key) {
@@ -274,7 +303,7 @@ function start({ meta, hexes }, elections, districts, history) {
   // ---------- 历史事件 ----------
   const eraName = Object.fromEntries(history.eras.map(e => [e.id, e.name]));
   const shownEvents = () => state.era === 'none' ? [] : history.events.filter(e => state.era === 'all' || e.era === state.era);
-  const pins = () => shownEvents().flatMap(e => e.places.map(p => ({ e, position: [p.lng, p.lat], place: p.name, text: e.title })));
+  const pins = () => shownEvents().flatMap(e => e.places.map(p => ({ e, position: [p.lng, p.lat], place: p.name, town: p.town, text: e.title })));
 
   // 图钉常常叠在一起（台北市中心尤其多），取 12 像素内的所有事件
   function stacked(point) {
@@ -303,12 +332,17 @@ function start({ meta, hexes }, elections, districts, history) {
   });
 
   function render() {
-    const near = map.getZoom() >= TOWN_ZOOM, byHex = unit() === 'hex';
-    const points = pins().sort((a, b) => (a.e === state.event) - (b.e === state.event));   // 选中的画在最上面
-    const version = [state.layer, state.unit, state.election].join();
+    const near = map.getZoom() >= TOWN_ZOOM, byHex = unit() === 'hex', byTown = unit() === 'town';
+    const { tour, pin } = state, focus = pin?.county;
+    const stop = tour ? new Map(tour.list.map((e, i) => [e, i])) : null;
+    const points = pins().filter(d => !focus || d.town.startsWith(focus))
+      .sort((a, b) => (a.e === state.event) - (b.e === state.event));   // 选中的画在最上面
+    const version = [state.layer, state.unit, state.election, focus, !!tour].join();
+    const hovered = !tour && !byHex && state.hover;
     overlay.setProps({
       onHover: hover,
       onClick: ({ object, layer }) => {
+        if (tour) return object && layer.id === 'events' && stop.has(object.e) && jump(stop.get(object.e));
         if (!object) return select(null);
         layer.id === 'events' ? pickEvent(object) : select(recordOf(object));
       },
@@ -316,33 +350,190 @@ function start({ meta, hexes }, elections, districts, history) {
       layers: [
         new deck.H3HexagonLayer({
           id: 'hex', data: hexes, getHexagon: h => h.h3, extruded: false, highPrecision: true, filled: true, stroked: true,
-          getFillColor: colorOf, getLineColor: h => byHex ? [14, 17, 22, 150] : colorOf(h),   // 整区上色时把格子缝盖掉
+          getFillColor: colorOf, getLineColor: h => byHex && !state.tour ? [14, 17, 22, 150] : colorOf(h),   // 整区上色时把格子缝盖掉
           lineWidthUnits: 'pixels', getLineWidth: 0.7, pickable: true,
-          autoHighlight: byHex, highlightColor: [255, 255, 255, 90],
+          autoHighlight: byHex && !tour, highlightColor: [255, 255, 255, 90],
           updateTriggers: { getFillColor: version, getLineColor: version }
         }),
-        unit() !== 'county' && lines('town-border', townEdges, [0, 0, 0], near ? 2.6 : 1.3),
-        lines('county-border', countyEdges, [0, 0, 0], near ? 6 : 3.4),
-        state.pin && lines('selected', outline(state.pin), [255, 255, 255], 3),
-        near && unit() !== 'county' ? text('town-label', uncrowded(townLabels, 42), 13)
-          : text('county-label', countyLabels, 15, { getPixelOffset: d => NUDGE[d.county] || [0, 0] }),
+        // 选中后只画所在县市的区界，其他县市的收起来
+        unit() !== 'county' && !tour && lines('town-border', focus ? townEdgesOf.get(focus) || [] : townEdges, [0, 0, 0], focus || near ? 2.4 : 0.9),
+        lines('county-border', countyEdges, [0, 0, 0, focus || tour ? 150 : 255], focus || tour ? 2 : near ? 6 : 3.4),
+        focus && lines('focus-back', outline(counties.get(focus)), [0, 0, 0], 9),
+        focus && lines('focus', outline(counties.get(focus)), [255, 255, 255], 4),
+        hovered && lines('hovered', outline(hovered), [255, 255, 255], 2),
+        pin && pin.id !== focus && lines('selected-back', outline(pin), [0, 0, 0], 7),
+        pin && pin.id !== focus && lines('selected', outline(pin), [255, 214, 110], 4),
+        ...(tour ? railLayers() : []),
+        ...nameLayers(near, byTown),
         new deck.ScatterplotLayer({
           id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
-          getRadius: d => d.e === state.event ? 10 : 6, getFillColor: d => d.e === state.event ? [255, 255, 255] : [255, 197, 61],
-          getLineColor: [0, 0, 0], getLineWidth: 2, pickable: true,
-          updateTriggers: { getRadius: state.event?.id, getFillColor: state.event?.id }
+          getRadius: d => d.e === state.event ? 9 : 6, getLineColor: [0, 0, 0], getLineWidth: 2, pickable: true,
+          getFillColor: d => d.e === state.event ? [255, 255, 255] : tour && !(stop.get(d.e) < tour.i) ? [125, 136, 152] : [255, 197, 61],
+          updateTriggers: { getRadius: state.event?.id, getFillColor: [state.event?.id, tour?.i] }
         }),
-        (near || state.event) && text('event-label', state.event
+        ...(tour ? [trainLayer()] : []),
+        (state.event || (near && !focus)) && text('event-label', state.event
             ? uncrowded(points.filter(d => d.e === state.event), 80).map(d => ({ ...d, text: d.place.replace(/（.*/, '') }))   // 选中后标各个地点
             : uncrowded(points, 90), 13,
-          { getColor: [255, 214, 110], getPixelOffset: [0, -17] })]
+          { getColor: [255, 214, 110], getPixelOffset: [0, tour ? 20 : -17] })]
     });
+  }
+
+  function nameLayers(near, byTown) {
+    const focus = state.pin?.county;
+    const nudge = { getPixelOffset: d => NUDGE[d.county] || [0, 0] };
+    if (!focus) {
+      return [near && unit() !== 'county' && !state.tour ? text('town-label', uncrowded(townLabels, 42), 13) : text('county-label', countyLabels, 15, nudge)];
+    }
+    const [[w], [e, n]] = boundsOf(outline(counties.get(focus)).flat());
+    const mine = townLabels.filter(d => d.county === focus).sort((a, b) => (b.text === state.pin.town) - (a.text === state.pin.town));
+    return [
+      text('county-label', countyLabels.filter(d => d.county !== focus), 13, { ...nudge, getColor: [255, 255, 255, 120] }),
+      unit() !== 'county' && text('town-label', uncrowded(mine, 40), d => d.text === state.pin.town ? 17 : 13,
+        { getColor: d => d.text === state.pin.town ? [255, 214, 110] : [255, 255, 255], updateTriggers: { getSize: state.pin.id, getColor: state.pin.id } }),
+      text('focus-label', [{ position: [(w + e) / 2, n], text: focus }], 22, { getPixelOffset: [0, -20] })
+    ];
+  }
+
+  // ---------- 时间列车：按年份把事件连成一条铁路 ----------
+  const STAY = 7000, RIDE = 2600;   // 每站停留、行驶的毫秒数
+  const station = e => [e.places[0].lng, e.places[0].lat];
+  const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // 稍微弯一点，来回的两段才不会叠成一条
+  function track(a, b) {
+    const c = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * 0.14, (a[1] + b[1]) / 2 + (b[0] - a[0]) * 0.14];
+    return Array.from({ length: 41 }, (_, i) => {
+      const t = i / 40, u = 1 - t;
+      return [0, 1].map(k => u * u * a[k] + 2 * u * t * c[k] + t * t * b[k]);
+    });
+  }
+  const rail = (id, data, alpha, size) => [
+    lines(id + '-bed', data, [0, 0, 0, alpha], 8 * size),
+    new deck.PathLayer({
+      id, data, getPath: d => d, getColor: [255, 255, 255, alpha], widthUnits: 'pixels', getWidth: 4.5 * size, pickable: false,
+      getDashArray: [2, 1.6], extensions: [new deck.PathStyleExtension({ highPrecisionDash: true })]
+    })
+  ];
+  function railLayers() {
+    const { list, i, leg } = state.tour;
+    if (state.tour.laidTo !== i) {
+      state.tour.laidTo = i;
+      state.tour.laid = list.slice(1, i + 1).map((e, k) => [station(list[k]), station(e)]).filter(([a, b]) => distance(a, b) > 1e-4).map(([a, b]) => track(a, b));
+    }
+    return [...rail('laid', state.tour.laid, 130, 0.7), ...rail('leg', leg ? [leg] : [], 255, 1)];
+  }
+  const trainAtlas = (() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 256, height: 96 }), g = c.getContext('2d');
+    const engine = () => {
+      const part = (color, path) => { g.fillStyle = color; g.strokeStyle = '#000'; g.lineWidth = 5; g.beginPath(); path(); g.stroke(); g.fill(); };
+      part('#ffc53d', () => g.rect(14, 18, 40, 46));                       // 驾驶室
+      part('#e5484d', () => g.roundRect(50, 34, 58, 30, 8));               // 锅炉
+      part('#e5484d', () => g.rect(84, 12, 14, 24));                       // 烟囱
+      part('#1b2a3d', () => g.rect(23, 26, 21, 17));                       // 车窗
+      part('#5b6675', () => g.rect(10, 62, 104, 9));
+      for (const x of [30, 62, 94]) part('#dfe5ec', () => g.arc(x, 76, 11, 0, 7));
+    };
+    engine();
+    g.translate(256, 0); g.scale(-1, 1); engine();
+    return c;
+  })();
+  function trainLayer() {
+    const { list, i, leg, t, west } = state.tour;
+    const x = leg ? t * (leg.length - 1) : 0, k = Math.min(Math.floor(x), 39);
+    const at = leg ? [0, 1].map(d => leg[k][d] + (leg[k + 1][d] - leg[k][d]) * (x - k)) : station(list[i]);
+    const icon = { width: 128, height: 96, y: 0, anchorY: 94, mask: false };
+    return new deck.IconLayer({
+      id: 'train', data: [{ at, west }], getPosition: d => d.at, getIcon: d => d.west ? 'west' : 'east', getSize: 46, sizeUnits: 'pixels',
+      iconAtlas: trainAtlas, iconMapping: { east: { ...icon, x: 0 }, west: { ...icon, x: 128 } }, pickable: false
+    });
+  }
+
+  let timer = 0, frame = 0;
+  const halt = () => { clearTimeout(timer); cancelAnimationFrame(frame); };
+  function startTour() {
+    if (state.era === 'none') state.era = 'all';
+    state.pin = state.hover = null;
+    $('tip').style.display = 'none';
+    document.body.classList.add('touring');
+    const list = shownEvents(), at = Math.max(0, list.indexOf(state.event));
+    state.tour = { list, i: at, playing: true };
+    jump(at);
+  }
+  function endTour() {
+    halt();
+    state.tour = state.event = null;
+    document.body.classList.remove('touring');
+    card(null);
+    drawEvents();
+    drawTour();
+    render();
+    map.fitBounds(HOME, { ...HOME_FIT, duration: 900 });
+  }
+  function jump(i) {
+    halt();
+    map.fitBounds(boundsOf(state.tour.list[i].places.map(p => [p.lng, p.lat])), roomy({ maxZoom: 9.5 }));
+    arrive(i);
+  }
+  function arrive(i) {
+    const { tour } = state;
+    Object.assign(tour, { i, leg: null, t: 0 });
+    if (i === tour.list.length - 1) tour.playing = false;
+    openEvent(tour.list[i], false);
+    drawTour();
+    if (tour.playing) timer = setTimeout(() => ride(i + 1), STAY);
+  }
+  function ride(to) {
+    halt();
+    const { tour } = state, a = station(tour.list[tour.i]), b = station(tour.list[to]);
+    if (distance(a, b) < 1e-4) return arrive(to);   // 同一个地点，不用开
+    tour.leg = track(a, b);
+    tour.west = b[0] < a[0];
+    state.event = null;
+    map.fitBounds(boundsOf(tour.leg), roomy({ maxZoom: 12.5 }));
+    let start;
+    const step = now => {
+      start ??= now;
+      const x = Math.min(1, Math.max(0, now - start - 700) / RIDE);   // 先等镜头转过去
+      tour.t = x * x * (3 - 2 * x);
+      if (x === 1) return arrive(to);
+      render();
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  }
+  function drawTour() {
+    const box = $('tour'), { tour } = state;
+    box.style.display = tour ? 'flex' : 'none';
+    if (!tour) return;
+    const n = tour.list.length - 1, e = tour.list[tour.i];
+    box.innerHTML = `<button data-go="prev" aria-label="上一站" ${tour.i ? '' : 'disabled'}>⏮</button>
+      <button data-go="play" aria-label="${tour.playing ? '暂停' : '开车'}">${tour.playing ? '⏸' : '▶'}</button>
+      <button data-go="next" aria-label="下一站" ${tour.i < n ? '' : 'disabled'}>⏭</button>
+      <div class="line"><div><b>${e.year}</b> ${esc(e.title)}<span>第 ${tour.i + 1} / ${n + 1} 站</span></div>
+        <input type="range" min="0" max="${n}" value="${tour.i}" aria-label="时间线"></div>
+      <button data-go="end" aria-label="下车">✕</button>`;
+    const go = {
+      prev: () => jump(tour.i - 1), next: () => tour.leg ? jump(tour.i + 1) : ride(tour.i + 1), end: endTour,
+      play: () => {
+        tour.playing = !tour.playing;
+        if (!tour.playing) { halt(); if (tour.leg) return jump(tour.i); return drawTour(); }
+        tour.i < n ? ride(tour.i + 1) : jump(0);
+        drawTour();
+      }
+    };
+    box.querySelectorAll('[data-go]').forEach(b => b.onclick = go[b.dataset.go]);
+    box.querySelector('input').onchange = ev => jump(+ev.target.value);
   }
 
   // ---------- 提示、卡片 ----------
   const dot = c => `<i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${partyOf(c)[1]}"></i>`;
   function hover({ object, layer, x, y }) {
-    const tip = $('tip');
+    const tip = $('tip'), over = object && layer.id !== 'events' ? recordOf(object) : null;
+    if (over !== state.hover) {
+      state.hover = over;
+      if (unit() !== 'hex' && !state.tour) render();
+    }
+    if (state.tour && over) object = null;
     tip.style.display = object ? 'block' : 'none';
     if (!object) return;
     if (layer.id === 'events') {
@@ -389,7 +580,7 @@ function start({ meta, hexes }, elections, districts, history) {
     if (!html) return;
     $('pin').innerHTML = '<button class="x" aria-label="关闭">✕</button>' + html;
     $('pin').scrollTop = 0;
-    $('pin').firstChild.onclick = () => select(null);
+    $('pin').firstChild.onclick = () => state.tour ? endTour() : select(null);
   }
 
   function select(r) {
@@ -403,6 +594,20 @@ function start({ meta, hexes }, elections, districts, history) {
       + Object.keys(elections).filter(k => k !== state.election).map(k => voteBlock(r, k)).join(''));
     drawEvents();
     render();
+    frameCounty(r);
+  }
+
+  // 点一个区时把整个县市放进画面；关掉时回到全台（中途自己动过地图就不回）
+  let zoomedIn = false;
+  map.on('movestart', e => { if (e.originalEvent) zoomedIn = false; });
+  function frameCounty(r) {
+    if (!r) {
+      if (zoomedIn) map.fitBounds(HOME, { ...HOME_FIT, duration: 900 });
+      zoomedIn = false;
+    } else if (unit() !== 'county') {
+      const box = boundsOf(outline(counties.get(r.county)).flat()), fit = roomy({ maxZoom: 10.5 });
+      if (map.getZoom() < map.cameraForBounds(box, fit).zoom - 0.3) { map.fitBounds(box, fit); zoomedIn = true; }
+    }
   }
 
   function openEvent(e, fly = true) {
@@ -415,10 +620,7 @@ function start({ meta, hexes }, elections, districts, history) {
       <h4>出处</h4>${e.sources.map(s => `<div><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></div>`).join('')}`);
     drawEvents();
     if (fly) {
-      const xs = e.places.map(p => p.lng), ys = e.places.map(p => p.lat);
-      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {
-        maxZoom: 10, duration: 900, padding: innerWidth > 700 ? { left: 340, right: 260, top: 80, bottom: 80 } : { left: 30, right: 30, top: 60, bottom: innerHeight * 0.5 }
-      });
+      map.fitBounds(boundsOf(e.places.map(p => [p.lng, p.lat])), roomy({ maxZoom: 10 }));
     }
     render();
   }
@@ -427,11 +629,13 @@ function start({ meta, hexes }, elections, districts, history) {
     const box = $('events'), list = shownEvents(), top = box.querySelector('ol')?.scrollTop || 0;
     const eras = [{ id: 'all', name: '全部' }, ...history.eras, { id: 'none', name: '隐藏' }];
     box.innerHTML = `<button aria-expanded="${!box.classList.contains('closed')}"><span>历史事件（${list.length}）</span><span>${box.classList.contains('closed') ? '▸' : '▾'}</span></button>
+      ${state.tour ? '' : '<button class="ride">🚂 坐火车看时间线</button>'}
       <div class="body"><div class="eras">${eras.map(e => `<button data-era="${e.id}" aria-pressed="${e.id === state.era}">${esc(e.name)}</button>`).join('')}</div>
       <ol>${list.map(e => `<li><button data-event="${e.id}" aria-current="${e === state.event}"><span>${e.year}</span>${esc(e.title)}</button></li>`).join('')}</ol></div>`;
     box.firstChild.onclick = () => { box.classList.toggle('closed'); drawEvents(); };
     box.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { state.era = b.dataset.era; drawEvents(); render(); });
     bindEvents(box, true);
+    if (!state.tour) box.querySelector('.ride').onclick = startTour;
     box.querySelector('ol').scrollTop = top;
   }
 
