@@ -49,6 +49,24 @@ def nearest_kept(cell, keep):
     return found
 
 
+def assign_towns(area):
+    """每格归给占地最大的乡镇，但保证每个乡镇至少有一格。
+
+    台中市中區等几个市中心小区不到一格大，永远排不到第一。让它拿走自己占地最多的那一格，
+    前提是原来的乡镇还有别的格子。
+    """
+    town = area.sort_values("area_m2").drop_duplicates("h3", keep="last").set_index("h3")["TOWNCODE"]
+    for code in sorted(set(area["TOWNCODE"]) - set(town)):
+        for h in area[area["TOWNCODE"] == code].sort_values("area_m2", ascending=False)["h3"]:
+            if (town == town[h]).sum() > 1:
+                print(f"  {code} 不足一格，分给它 {h}")
+                town[h] = code
+                break
+        else:
+            raise SystemExit(f"{code} 分不到格子")
+    return town
+
+
 def main():
     vill = gpd.read_parquet(OUT / "villages.parquet")
     parts = vill.geometry.explode(index_parts=False)
@@ -95,11 +113,13 @@ def main():
         raise SystemExit(f"有村里没有落到任何格子：{sorted(missing)[:10]}")
     w.to_parquet(OUT / "hex_vill_weights.parquet", index=False)
 
-    town = (w.merge(vill[["VILLCODE", "COUNTYNAME", "TOWNNAME"]], on="VILLCODE")
-            .groupby(["h3", "COUNTYNAME", "TOWNNAME"], as_index=False)["area_m2"].sum()
-            .sort_values("area_m2").drop_duplicates("h3", keep="last"))
-    grid = hexes[hexes["h3"].isin(keep)].merge(
-        town[["h3", "COUNTYNAME", "TOWNNAME"]], on="h3", validate="one_to_one")
+    w["TOWNCODE"] = w["VILLCODE"].str[:8]
+    town = assign_towns(w.groupby(["h3", "TOWNCODE"], as_index=False)["area_m2"].sum())
+    names = vill.assign(TOWNCODE=vill["VILLCODE"].str[:8]).drop_duplicates("TOWNCODE").set_index("TOWNCODE")
+    grid = hexes[hexes["h3"].isin(keep)].copy()
+    grid["TOWNCODE"] = grid["h3"].map(town)
+    for c in ("COUNTYNAME", "TOWNNAME"):
+        grid[c] = grid["TOWNCODE"].map(names[c])
     grid["land_frac"] = grid["h3"].map(frac)
     grid["center_on_land"] = grid["h3"].map(on_land)
     grid.to_parquet(OUT / "grid.parquet")

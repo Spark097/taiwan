@@ -82,5 +82,36 @@ for key, e in json.loads((ROOT / "web/data/elections.json").read_text(encoding="
           worst < 0.005 and official["ticket_num"].sum() == sum(c["votes"] for c in e["candidates"]) and set(e["hexes"]) <= cells,
           f"{len(got)} 人，最大误差 {worst:.3%}，合计 {sum(got):,.0f} 票，覆盖 {len(e['hexes'])} 格")
 
+# 6 乡镇、县市资料：与官方总数核对，且每个乡镇至少有一格
+d = json.loads((ROOT / "web/data/districts.json").read_text(encoding="utf-8"))
+el = json.loads((ROOT / "web/data/elections.json").read_text(encoding="utf-8"))
+shown = set(zip(hx["county"], hx["town"]))
+check("每个乡镇市区都有格子", {(t["county"], t["town"]) for t in d["towns"]} == shown, f"{len(shown)} 个")
+check("乡镇人口加总与官方一致", sum(t["pop"] for t in d["towns"]) == ref, f"{sum(t['pop'] for t in d['towns']):,}")
+for key, e in el.items():
+    for level in ("towns", "counties"):
+        got = [0] * len(e["candidates"])
+        for t in d[level]:
+            for i, n in t["votes"][key]:
+                got[i] += n
+        check(f"{e['name']} {level} 得票与官方一致", got == [c["votes"] for c in e["candidates"]], f"{sum(got):,} 票")
+
+# 7 历史事件（人工整理）：坐标要落在写明的乡镇里，每条都要有出处
+import geopandas as gpd
+from shapely.geometry import Point
+v = gpd.read_parquet(ROOT / "pipeline/out/villages.parquet").to_crs(3826)
+area = dict(tuple(v.groupby(v["COUNTYNAME"] + v["TOWNNAME"])))
+ev = json.loads((ROOT / "web/data/events.json").read_text(encoding="utf-8"))
+places = [(e["title"], p) for e in ev["events"] for p in e["places"]]
+xy = {(p["lng"], p["lat"]): gpd.GeoSeries([Point(p["lng"], p["lat"])], crs=4326).to_crs(3826)[0] for _, p in places}
+off = [f"{t}/{p['name']}" for t, p in places
+       if p["town"] not in area or area[p["town"]].distance(xy[p["lng"], p["lat"]]).min() > 100]   # 简化界线，容许 100 m
+check("历史地点都落在写明的乡镇", not off, f"{len(places)} 个地点；不符 {off}")
+ids, eras = [e["id"] for e in ev["events"]], {e["id"] for e in ev["eras"]}
+bad = [e["title"] for e in ev["events"] if not e["sources"] or not e["places"] or e["era"] not in eras
+       or not all(s["url"].startswith("https://") for s in e["sources"])]
+check("历史事件都有出处和地点，且按年份排列", not bad and len(set(ids)) == len(ids)
+      and [e["year"] for e in ev["events"]] == sorted(e["year"] for e in ev["events"]), f"{len(ids)} 件；不符 {bad}")
+
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))

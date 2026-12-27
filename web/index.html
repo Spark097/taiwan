@@ -41,15 +41,41 @@
   .info .city { color:#ffd479; font-size:12px; }
   .info dl { display:grid; grid-template-columns:auto auto; gap:1px 14px; margin:6px 0 0; }
   .info dt { color:var(--dim); } .info dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
-  #tip { pointer-events:none; padding:10px 12px; display:none; min-width:180px; z-index:3; }
-  #pin { left:12px; bottom:12px; padding:10px 14px; min-width:200px; display:none; }
-  #pin button { all:unset; cursor:pointer; position:absolute; right:10px; top:6px; color:var(--dim); }
-  #credit { right:12px; bottom:12px; max-width:430px; padding:6px 10px; font-size:11px; color:var(--dim); }
-  #credit a { color:inherit; }
+  #tip { pointer-events:none; padding:9px 12px; display:none; min-width:150px; max-width:260px; z-index:5; }
+  #left { position:absolute; z-index:2; left:12px; top:76px; bottom:12px; width:290px; display:flex; flex-direction:column; gap:10px; pointer-events:none; }
+  #left > .panel { position:relative; pointer-events:auto; }
+  #events { display:flex; flex-direction:column; min-height:44px; max-height:100%; flex:0 1 auto; overflow:hidden; }
+  #events > button { all:unset; cursor:pointer; padding:9px 14px; font-weight:600; display:flex; justify-content:space-between; flex:none; }
+  #events.closed .body { display:none; }
+  #events .body { display:flex; flex-direction:column; min-height:0; }
+  #events .eras { display:flex; flex-wrap:wrap; gap:4px; padding:0 12px 8px; flex:none; }
+  #events .eras button { all:unset; cursor:pointer; font-size:12px; padding:2px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); }
+  #events .eras button[aria-pressed=true] { background:#ffc53d; border-color:#ffc53d; color:#111; }
+  #pin .pick { list-style:none; margin:8px -14px 0; padding:0; }
+  #events ol { list-style:none; margin:0; padding:0; overflow:auto; border-top:1px solid var(--line); }
+  #left li button { all:unset; cursor:pointer; display:grid; grid-template-columns:42px 1fr; width:100%; box-sizing:border-box; padding:5px 14px; }
+  #left li button:hover, #left li button[aria-current=true] { background:#2a3340; }
+  #left li span { color:var(--dim); font-variant-numeric:tabular-nums; }
+  button:focus-visible { outline:2px solid #519ced !important; outline-offset:-2px; }
+  #pin { padding:12px 14px; display:none; overflow:auto; flex:0 0 auto; max-height:62%; }
+  #pin .x { all:unset; cursor:pointer; position:absolute; right:12px; top:8px; color:var(--dim); }
+  #pin h4 { margin:10px 0 2px; font-size:12px; color:var(--dim); font-weight:600; }
+  #pin p { margin:6px 0; }
+  #pin .big { font-size:20px; font-weight:600; }
+  #pin .meter { height:6px; border-radius:3px; background:#2c333d; overflow:hidden; margin:1px 0 4px; }
+  #pin .meter i { display:block; height:100%; }
+  #pin .v { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
+  #pin .note { color:var(--dim); font-size:12px; }
+  #pin a { color:#84b9f3; }
+  #credit { right:12px; bottom:12px; max-width:430px; padding:5px 10px; font-size:11px; color:var(--dim); }
+  #credit summary { cursor:pointer; } #credit a { color:inherit; }
   #msg { left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 18px; }
-  @media (max-width:640px) {
-    #title p { display:none; } #title { padding:6px 10px; } #layers button { padding:7px 11px; }
-    #credit { left:12px; max-width:none; } #pin { bottom:96px; } #legend { width:190px; }
+  @media (max-width:700px) {
+    #title p { display:none; } #title { padding:6px 10px; } #title h1 { font-size:14px; }
+    #layers button { padding:7px 9px; }
+    #legend { width:170px; padding:8px 10px; } #legend .opt, #legend .note { display:none; } #legend .seg button { font-size:11px; }
+    #left { width:auto; right:12px; top:auto; bottom:44px; max-height:46%; }
+    #pin { flex:0 1 auto; max-height:none; }
   }
 </style>
 </head>
@@ -57,12 +83,15 @@
 <div id="map"></div>
 <div id="title" class="panel"><h1>台湾 Civ 地图</h1><p id="stat"></p></div>
 <div id="layers" class="panel" role="group" aria-label="图层">
-  <button data-layer="region">区域</button><button data-layer="election">选举</button><button data-layer="terrain">地形</button><button data-layer="pop">人口</button><button data-layer="income">所得</button>
+  <button data-layer="election">选举</button><button data-layer="income">所得</button><button data-layer="pop">人口</button><button data-layer="terrain">地形</button>
 </div>
 <div id="legend" class="panel"></div>
+<div id="left">
+  <div id="events" class="panel"></div>
+  <div id="pin" class="panel info"></div>
+</div>
 <div id="tip" class="panel info"></div>
-<div id="pin" class="panel info"></div>
-<div id="credit" class="panel"></div>
+<details id="credit" class="panel"><summary>资料来源</summary><div></div></details>
 <div id="msg" class="panel">载入中…</div>
 
 <script src="vendor/h3-js.umd.js"></script>
@@ -72,11 +101,8 @@ import * as maplibregl from './vendor/maplibre-gl.mjs';
 
 const TERRAIN = { plain:['平原','#199e70'], hill:['丘陵','#c98500'], mountain:['山地','#9085e9'] };
 // 单一色相，暗底上由暗到亮
-const BLUE = ['#0e3d7e','#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'];
-const ORANGE = ['#4a2206','#743509','#a34a0c','#d0621a','#ec8644','#f6b184','#fddcc6'];
-// 区域图层只求相邻的分得开，颜色本身没有含义，名称以地图标注为准
-const HUES = [212, 28, 150, 275, 48, 335, 185];
-const SHADES = [[62, 46], [52, 32], [58, 60], [45, 39]];   // 同一县市内各乡镇的 [饱和度, 亮度]
+const BLUE = ['#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'];
+const ORANGE = ['#743509','#a34a0c','#d0621a','#ec8644','#f6b184','#fddcc6'];
 // 沿用各党惯用色；其余一律灰色，不另外发明颜色
 const PARTY = { '中國國民黨': ['国民党', '#338ced'], '民主進步黨': ['民进党', '#0aac23'], '台灣民眾黨': ['民众党', '#5fd6dc'] };
 const OTHER = ['无党籍 / 其他', '#aeb6c2'];
@@ -88,13 +114,6 @@ const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';')
 const fmt = (v, unit = '', d = 0) => v == null ? '无资料'
   : v.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }) + unit;
 
-function hsl(h, s, l) {
-  const f = n => {
-    const k = (n + h / 30) % 12;
-    return Math.round(255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
-  };
-  return [f(0), f(8), f(4)];
-}
 function ramp(stops, t) {
   t = Math.min(1, Math.max(0, t)) * (stops.length - 1);
   const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i;
@@ -108,7 +127,7 @@ const quantile = (sorted, q) => {
 
 const map = new maplibregl.Map({
   container: 'map', attributionControl: false,
-  bounds: [[118.1, 21.8], [122.1, 26.4]], fitBoundsOptions: { padding: 30 },
+  bounds: innerWidth > 700 ? [[118.2, 21.8], [122.1, 26.4]] : [[119.3, 20.6], [122.1, 25.6]], fitBoundsOptions: { padding: innerWidth > 700 ? { left: 240, right: 200, top: 20, bottom: 20 } : 20 },
   minZoom: 5, maxZoom: 13,
   style: {
     version: 8,
@@ -122,283 +141,376 @@ const map = new maplibregl.Map({
 map.dragRotate.disable();
 map.touchZoomRotate.disableRotation();
 
+
+const load = async name => {
+  const res = await fetch(`data/${name}.json`);
+  if (!res.ok) throw new Error(`${name}.json: HTTP ${res.status}`);
+  return res.json();
+};
 try {
-  const res = await fetch('data/hexes.json');
-  if (!res.ok) throw new Error('hexes.json: HTTP ' + res.status);
-  const votes = await fetch('data/elections.json');
-  if (!votes.ok) throw new Error('elections.json: HTTP ' + votes.status);
-  start(await res.json(), await votes.json());
+  start(...await Promise.all(['hexes', 'elections', 'districts', 'events'].map(load)));
   $('msg').remove();
 } catch (e) {
   console.error(e);
   $('msg').textContent = '资料载入失败：' + e.message;
 }
 
-function start({ meta, hexes }, elections) {
-  const pops = hexes.map(h => h.pop).filter(v => v != null);
-  const incomes = hexes.map(h => h.income_median).filter(v => v != null).sort((a, b) => a - b);
-  const popMax = Math.max(1, ...pops), logMax = Math.log10(popMax);
-  // 两端 1% 截断，避免极端值把色阶压扁
-  const lo = quantile(incomes, 0.01), hi = quantile(incomes, 0.99);
-  const popT = v => Math.log10(Math.max(1, v)) / logMax;
-  const incT = v => (v - lo) / (hi - lo);
-
-  const color = {
-    terrain: h => h.terrain ? rgb(TERRAIN[h.terrain][1]) : NODATA,
-    pop: h => h.pop == null ? NODATA : ramp(BLUE, popT(h.pop)),
-    income: h => h.income_median == null ? NODATA : ramp(ORANGE, incT(h.income_median))
+function start({ meta, hexes }, elections, districts, history) {
+  // ---------- 状态 ----------
+  const LAYERS = ['election', 'income', 'pop', 'terrain'];
+  const state = {
+    layer: LAYERS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'election',
+    unit: 'town',              // town 乡镇市区 | county 县市 | hex 格子
+    election: 'mayor2026', pin: null, event: null, era: 'all'
   };
+  // 地形按区平均没有意义，一律看格子
+  const unit = () => state.layer === 'terrain' ? 'hex' : state.unit;
 
-  // 贪心着色：每个区域选相邻区域没用过的颜色，优先用得最少的
-  function paint(regionOf, count, allowed = () => true) {
-    const near = new Map(), used = new Map(), tally = Array(count).fill(0);
-    for (const h of hexes) {
-      const a = regionOf(h);
-      if (!near.has(a)) near.set(a, new Set());
-      for (const n of h3.gridDisk(h.h3, 2)) {
-        const o = hexById.get(n);
-        if (o && regionOf(o) !== a && allowed(h, o)) near.get(a).add(regionOf(o));
-      }
-    }
-    for (const a of [...near.keys()].sort((x, y) => near.get(y).size - near.get(x).size)) {
-      const clash = Array(count).fill(0);
-      near.get(a).forEach(b => used.has(b) && clash[used.get(b)]++);
-      let best = 0;
-      for (let c = 1; c < count; c++) {
-        if (clash[c] < clash[best] || (clash[c] === clash[best] && tally[c] < tally[best])) best = c;
-      }
-      used.set(a, best);
-      tally[best]++;
-    }
-    return used;
-  }
+  // ---------- 三种单位统一成同一种记录：{id, county, town, pop, area, income, votes} ----------
   const hexById = new Map(hexes.map(h => [h.h3, h]));
-  const townKey = h => h.county + h.town;
-  const countyHue = paint(h => h.county, HUES.length);
-  const townShade = paint(townKey, SHADES.length, (a, b) => a.county === b.county);
-  color.region = h => {
-    const [sat, light] = SHADES[townShade.get(townKey(h))];
-    return hsl(HUES[countyHue.get(h.county)], sat / 100, light / 100);
-  };
-
-  // 选举：县市长只比较该格所属县市的候选人（跨县市界的格子会混进邻县的票）
-  let election = 'mayor2026';
-  const tallies = {};
-  for (const [key, e] of Object.entries(elections)) {
-    tallies[key] = new Map();
-    for (const h of hexes) {
-      const rows = (e.hexes[h.h3] || []).map(([i, n]) => ({ c: e.candidates[i], n }))
-        .filter(v => !v.c.county || v.c.county === h.county).sort((a, b) => b.n - a.n);
-      const total = rows.reduce((a, v) => a + v.n, 0);
-      if (total > 0) tallies[key].set(h.h3, { rows, total, margin: (rows[0].n - (rows[1]?.n || 0)) / total });
+  const towns = new Map(districts.towns.map(t => [t.county + t.town, { ...t, id: t.county + t.town }]));
+  const counties = new Map(districts.counties.map(c => [c.county, { ...c, id: c.county }]));
+  for (const h of hexes) {
+    h.id = h.h3;
+    h.area = h3.cellArea(h.h3, 'km2');
+    h.income = h.income_median;
+    h.votes = {};
+    // 跨县市界的格子会混进邻县的票，县市长只比较本县市的候选人
+    for (const [k, e] of Object.entries(elections)) {
+      h.votes[k] = (e.hexes[h.h3] || []).filter(([i]) => !e.candidates[i].county || e.candidates[i].county === h.county)
+        .sort((a, b) => b[1] - a[1]);
     }
   }
-  const CLOSE = [38, 46, 58];   // 差距越小越接近这个暗色
-  const shadeByMargin = (hex, m) => {
-    const t = 0.35 + 0.65 * Math.min(1, m / 0.4);
-    return rgb(hex).map((v, k) => Math.round(CLOSE[k] + (v - CLOSE[k]) * t));
+  const recordOf = (h, u = unit()) => u === 'hex' ? h : u === 'town' ? towns.get(h.county + h.town) : counties.get(h.county);
+  const records = u => u === 'hex' ? hexes : [...(u === 'town' ? towns : counties).values()];
+  const nameOf = r => r.town ? `${r.county} ${r.town}` : r.county;
+
+  function result(r, key) {
+    const e = elections[key], v = r.votes[key], total = v.reduce((a, x) => a + x[1], 0);
+    if (!total) return null;
+    return { total, margin: (v[0][1] - (v[1]?.[1] || 0)) / total, rows: v.map(([i, n]) => ({ c: e.candidates[i], n, share: n / total })) };
+  }
+
+  // ---------- 颜色 ----------
+  const PALE = [226, 230, 236];   // 差距越小越淡；底色够亮，黑色边框才看得清
+  const shade = (hex, m) => {
+    const t = 0.25 + 0.75 * Math.min(1, m / 0.4);
+    return rgb(hex).map((v, k) => Math.round(PALE[k] + (v - PALE[k]) * t));
   };
-  color.election = h => {
-    const t = tallies[election].get(h.h3);
-    return t ? shadeByMargin(partyOf(t.rows[0].c)[1], t.margin) : NODATA;
+  const scales = {};
+  for (const u of ['town', 'county', 'hex']) {
+    const inc = records(u).map(r => r.income).filter(v => v != null).sort((a, b) => a - b);
+    // 县市只有 22 个，用头尾；其余截掉两端 1%，避免极端值把色阶压扁
+    const cut = u === 'county' ? 0 : 0.01;
+    scales[u] = { inc, lo: quantile(inc, cut), hi: quantile(inc, 1 - cut), dmax: Math.max(...records(u).map(r => r.pop / r.area)) };
+  }
+  const incT = v => (v - scales[unit()].lo) / (scales[unit()].hi - scales[unit()].lo);
+  const popT = r => Math.log10(Math.max(1, r.pop / r.area)) / Math.log10(scales[unit()].dmax);
+  const fill = {
+    election: r => { const t = result(r, state.election); return t ? shade(partyOf(t.rows[0].c)[1], t.margin) : NODATA; },
+    income: r => r.income == null ? NODATA : ramp(ORANGE, incT(r.income)),
+    pop: r => r.pop == null ? NODATA : ramp(BLUE, popT(r)),
+    terrain: h => h.terrain ? rgb(TERRAIN[h.terrain][1]) : NODATA
   };
-  const voteInfo = h => {
-    const e = elections[election], t = tallies[election].get(h.h3);
-    if (!t) return `<div class="vote"><b>${esc(e.name)}</b> 无资料</div>`;
-    const won = e.candidates.find(c => c.won && (!c.county || c.county === h.county));
-    return `<div class="vote"><b>${esc(e.name)}</b><dl style="margin-top:2px">` + t.rows.slice(0, 3).map(({ c, n }) =>
-        `<dt><i style="background:${partyOf(c)[1]}"></i>${esc(c.name)}</dt><dd>${(n / t.total * 100).toFixed(1)}%</dd>`).join('')
-      + `</dl><div class="note">约 ${fmt(Math.round(t.total))} 票 · ${won.county ? esc(won.county) : '全国'}当选：${esc(won.name)}</div>`
-      + (e.notes[h.county] ? `<div class="note">⚠ ${esc(e.notes[h.county])}</div>` : '') + '</div>';
+  let cache = new Map();
+  const colorOf = h => {
+    const r = recordOf(h);
+    if (!cache.has(r.id)) cache.set(r.id, fill[state.layer](r));
+    return cache.get(r.id);
   };
 
-  let layer = color[location.hash.slice(1)] ? location.hash.slice(1) : 'region';
-  let pinned = null;
-
-  // 沿格子边缘画行政界：相邻两格的县市（或乡镇）不同，就画它们共用的那条边
+  // ---------- 边界：沿格子边缘，相邻两格所属不同就画它们共用的那条边 ----------
+  const edge = (a, b) => h3.directedEdgeToBoundary(h3.cellsToDirectedEdge(a, b)).map(([lat, lng]) => [lng, lat]);
   const countyEdges = [], townEdges = [];
   for (const h of hexes) {
     for (const n of h3.gridDisk(h.h3, 1)) {
       const o = hexById.get(n);
       if (!o || h.h3 >= n || (o.county === h.county && o.town === h.town)) continue;
-      const path = h3.directedEdgeToBoundary(h3.cellsToDirectedEdge(h.h3, n)).map(([lat, lng]) => [lng, lat]);
-      (o.county === h.county ? townEdges : countyEdges).push(path);
+      (o.county === h.county ? townEdges : countyEdges).push(edge(h.h3, n));
     }
   }
-  // 名称放在离区域重心最近的格子上，保证落在区域内
-  const labels = key => {
+  function outline(r) {
+    const mine = new Set(hexes.filter(h => r.h3 ? h === r : h.county === r.county && (!r.town || h.town === r.town)).map(h => h.h3));
+    return [...mine].flatMap(c => h3.gridDisk(c, 1).filter(n => !mine.has(n)).map(n => edge(c, n)));
+  }
+
+  // ---------- 名称 ----------
+  function labels(key) {
     const groups = new Map();
     for (const h of hexes) {
       const [lat, lng] = h3.cellToLatLng(h.h3), k = key(h);
       if (!groups.has(k)) groups.set(k, []);
       groups.get(k).push({ lng, lat, h });
     }
+    // 放在离重心最近的格子上，保证落在区域内
     return [...groups.values()].map(g => {
       const x = g.reduce((s, c) => s + c.lng, 0) / g.length, y = g.reduce((s, c) => s + c.lat, 0) / g.length;
       const d = c => (c.lng - x) ** 2 + (c.lat - y) ** 2;
       const best = g.reduce((a, b) => d(b) < d(a) ? b : a);
-      return { position: [best.lng, best.lat], county: best.h.county, town: best.h.town, size: g.length };
+      return { position: [best.lng, best.lat], county: best.h.county, text: best.h.town, size: g.length };
     });
-  };
-  const countyLabels = labels(h => h.county), townLabels = labels(h => h.county + h.town);
-  townLabels.sort((a, b) => b.size - a.size);
-  // 乡镇名挤在一起时，只留格子多的那个，继续放大会全部出现
-  function visibleTowns() {
+  }
+  const countyLabels = labels(h => h.county).map(d => ({ ...d, text: d.county }));
+  const townLabels = labels(h => h.county + h.town).sort((a, b) => b.size - a.size);
+  // 名称挤在一起时，只留面积大的那个，继续放大会全部出现
+  function uncrowded(list, w) {
     const kept = [];
-    for (const d of townLabels) {
+    for (const d of list) {
       const { x, y } = map.project(d.position);
-      if (kept.every(k => Math.abs(k.x - x) > 42 || Math.abs(k.y - y) > 16)) kept.push({ x, y, d });
+      if (kept.every(k => Math.abs(k.x - x) > w || Math.abs(k.y - y) > 16)) kept.push({ x, y, d });
     }
     return kept.map(k => k.d);
   }
-  const TOWN_ZOOM = 8.6;   // 放大到这一级，名称从县市换成乡镇
-  // 面积小、紧挨着大县的几个市，名称往旁边挪，避免叠在一起（像素）
+  // 面积小、紧挨着大县的几个市，名称往旁边挪（像素）
   const NUDGE = { '嘉義市': [-14, -9], '嘉義縣': [22, 10], '基隆市': [24, -8], '台北市': [-6, -4], '新北市': [4, 12], '新竹市': [-16, 0] };
-  const text = (id, data, field, size) => new deck.TextLayer({
-    id, data, getPosition: d => d.position, getText: d => d[field], getSize: size,
-    getPixelOffset: d => field === 'county' && NUDGE[d.county] || [0, 0],
-    characterSet: 'auto',
+  const TOWN_ZOOM = 8.6;   // 放大到这一级，名称从县市换成乡镇
+  const text = (id, data, size, extra = {}) => new deck.TextLayer({
+    id, data, getPosition: d => d.position, getText: d => d.text, getSize: size, characterSet: 'auto',
     fontFamily: 'system-ui, "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei", sans-serif',
     fontWeight: 600, getColor: [255, 255, 255], fontSettings: { sdf: true, fontSize: 48, buffer: 8 },
-    outlineWidth: 4, outlineColor: [10, 14, 20, 255], pickable: false
+    outlineWidth: 5, outlineColor: [0, 0, 0, 255], pickable: false, ...extra
   });
+
+  // ---------- 历史事件 ----------
+  const eraName = Object.fromEntries(history.eras.map(e => [e.id, e.name]));
+  const shownEvents = () => state.era === 'none' ? [] : history.events.filter(e => state.era === 'all' || e.era === state.era);
+  const pins = () => shownEvents().flatMap(e => e.places.map(p => ({ e, position: [p.lng, p.lat], place: p.name, text: e.title })));
+
+  // 图钉常常叠在一起（台北市中心尤其多），取 12 像素内的所有事件
+  function stacked(point) {
+    const a = map.project(point.position);
+    const near = pins().filter(d => { const b = map.project(d.position); return Math.hypot(a.x - b.x, a.y - b.y) <= 12; });
+    return [...new Set(near.map(d => d.e))];
+  }
+  function pickEvent(point) {
+    const list = stacked(point);
+    if (list.length === 1) return openEvent(list[0], false);
+    state.pin = state.event = null;
+    card(`<h3>这里有 ${list.length} 件事</h3><ul class="pick">${list.map(e => `<li><button data-event="${e.id}"><span>${e.year}</span>${esc(e.title)}</button></li>`).join('')}</ul>`);
+    bindEvents($('pin'), false);
+    $('events').classList.add('closed');
+    drawEvents();
+    render();
+  }
+  const bindEvents = (box, fly) => box.querySelectorAll('[data-event]').forEach(b =>
+    b.onclick = () => openEvent(history.events.find(e => e.id === b.dataset.event), fly));
+
+  // ---------- 绘制 ----------
   const overlay = new deck.MapLibreOverlay({ interleaved: false, layers: [] });
   map.addControl(overlay);
-
-  const info = h => `<h3>${esc(h.county)} ${esc(h.town)}</h3>`
-    + (h.city ? `<div class="city">★ 城市：${esc(h.city)}</div>` : '')
-    + `<dl><dt>地形</dt><dd>${h.terrain ? TERRAIN[h.terrain][0] : '无资料'}</dd>
-       <dt>海拔</dt><dd>${fmt(h.elev, ' m')}</dd><dt>坡度</dt><dd>${fmt(h.slope, '°', 1)}</dd>
-       <dt>人口</dt><dd>${fmt(h.pop, ' 人')}</dd>
-       <dt>所得中位数</dt><dd>${fmt(h.income_median, ' 千元')}</dd></dl>` + (layer === 'election' ? voteInfo(h) : '');
-
-  let near = map.getZoom() >= TOWN_ZOOM;
-  map.on('zoom', () => {
-    if (near !== (map.getZoom() >= TOWN_ZOOM)) { near = !near; render(); }
-  });
-  map.on('zoomend', () => near && render());
-  const border = (id, data, color, width) => new deck.PathLayer({
-    id, data, getPath: d => d, getColor: color, widthUnits: 'pixels', getWidth: width, capRounded: true, pickable: false
+  const lines = (id, data, color, width) => new deck.PathLayer({
+    id, data, getPath: d => d, getColor: color, widthUnits: 'pixels', getWidth: width, capRounded: true, jointRounded: true, pickable: false
   });
 
   function render() {
+    const near = map.getZoom() >= TOWN_ZOOM, byHex = unit() === 'hex';
+    const points = pins().sort((a, b) => (a.e === state.event) - (b.e === state.event));   // 选中的画在最上面
+    const version = [state.layer, state.unit, state.election].join();
     overlay.setProps({
-      onHover: ({ object, x, y }) => {
-        const tip = $('tip');
-        tip.style.display = object ? 'block' : 'none';
-        if (!object) return;
-        tip.innerHTML = info(object);
-        const w = tip.offsetWidth, h = tip.offsetHeight;
-        tip.style.left = (x + 16 + w > innerWidth ? Math.max(4, x - w - 12) : x + 16) + 'px';
-        tip.style.top = Math.max(4, Math.min(y + 12, innerHeight - h - 8)) + 'px';
+      onHover: hover,
+      onClick: ({ object, layer }) => {
+        if (!object) return select(null);
+        layer.id === 'events' ? pickEvent(object) : select(recordOf(object));
       },
-      onClick: ({ object }) => pin(object || null),
+      getCursor: ({ isHovering }) => isHovering ? 'pointer' : 'grab',
       layers: [
         new deck.H3HexagonLayer({
-          id: 'hex', data: hexes, getHexagon: h => h.h3, extruded: false, highPrecision: true,
-          filled: true, stroked: true, getFillColor: color[layer], opacity: 0.9,
-          getLineColor: [14, 17, 22, 160], lineWidthUnits: 'pixels', getLineWidth: 0.6,
-          pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 90],
-          updateTriggers: { getFillColor: [layer, election] }
+          id: 'hex', data: hexes, getHexagon: h => h.h3, extruded: false, highPrecision: true, filled: true, stroked: true,
+          getFillColor: colorOf, getLineColor: h => byHex ? [14, 17, 22, 150] : colorOf(h),   // 整区上色时把格子缝盖掉
+          lineWidthUnits: 'pixels', getLineWidth: 0.7, pickable: true,
+          autoHighlight: byHex, highlightColor: [255, 255, 255, 90],
+          updateTriggers: { getFillColor: version, getLineColor: version }
         }),
-        border('town-border', townEdges, [10, 14, 20, 230], near ? 2.5 : 1.3),
-        border('county-border-casing', countyEdges, [10, 14, 20, 255], 4.5),
-        border('county-border', countyEdges, [255, 255, 255], 2),
-        new deck.H3HexagonLayer({
-          id: 'pin', data: pinned ? [pinned] : [], getHexagon: h => h.h3, highPrecision: true,
-          extruded: false, filled: false, stroked: true, getLineColor: [255, 255, 255],
-          lineWidthUnits: 'pixels', getLineWidth: 2.5, pickable: false
+        unit() !== 'county' && lines('town-border', townEdges, [0, 0, 0], near ? 2.6 : 1.3),
+        lines('county-border', countyEdges, [0, 0, 0], near ? 6 : 3.4),
+        state.pin && lines('selected', outline(state.pin), [255, 255, 255], 3),
+        near && unit() !== 'county' ? text('town-label', uncrowded(townLabels, 42), 13)
+          : text('county-label', countyLabels, 15, { getPixelOffset: d => NUDGE[d.county] || [0, 0] }),
+        new deck.ScatterplotLayer({
+          id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
+          getRadius: d => d.e === state.event ? 10 : 6, getFillColor: d => d.e === state.event ? [255, 255, 255] : [255, 197, 61],
+          getLineColor: [0, 0, 0], getLineWidth: 2, pickable: true,
+          updateTriggers: { getRadius: state.event?.id, getFillColor: state.event?.id }
         }),
-        near ? text('town-label', visibleTowns(), 'town', 13) : text('county-label', countyLabels, 'county', 15)]
+        (near || state.event) && text('event-label', state.event
+            ? uncrowded(points.filter(d => d.e === state.event), 80).map(d => ({ ...d, text: d.place.replace(/（.*/, '') }))   // 选中后标各个地点
+            : uncrowded(points, 90), 13,
+          { getColor: [255, 214, 110], getPixelOffset: [0, -17] })]
     });
   }
 
-  function pin(h) {
-    pinned = h;
-    $('pin').style.display = h ? 'block' : 'none';
-    if (h) {
-      $('pin').innerHTML = '<button aria-label="关闭">✕</button>' + info(h);
-      $('pin').firstChild.onclick = () => pin(null);
+  // ---------- 提示、卡片 ----------
+  const dot = c => `<i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${partyOf(c)[1]}"></i>`;
+  function hover({ object, layer, x, y }) {
+    const tip = $('tip');
+    tip.style.display = object ? 'block' : 'none';
+    if (!object) return;
+    if (layer.id === 'events') {
+      tip.innerHTML = `<h3>${esc(object.e.title)}</h3><div>${esc(object.e.date)} · ${esc(object.place)}</div>`
+        + (n => n > 1 ? `<div class="city">重叠 ${n} 件，点击查看</div>` : '')(stacked(object).length);
+    } else {
+      const r = recordOf(object), rows = [];
+      if (state.layer === 'election') {
+        const t = result(r, state.election);
+        (t ? t.rows.slice(0, 3) : []).forEach(v => rows.push([dot(v.c) + esc(v.c.name), (v.share * 100).toFixed(1) + '%']));
+      }
+      if (state.layer === 'income') rows.push(['所得中位数', fmt(r.income, ' 千元')]);
+      if (state.layer === 'pop') rows.push(['人口', fmt(r.pop, ' 人')], ['密度', fmt(r.pop / r.area, ' 人/km²')]);
+      if (state.layer === 'terrain') rows.push(['地形', r.terrain ? TERRAIN[r.terrain][0] : '无资料'], ['海拔', fmt(r.elev, ' m')]);
+      tip.innerHTML = `<h3>${esc(nameOf(r))}</h3>` + (r.city ? `<div class="city">★ 城市：${esc(r.city)}</div>` : '')
+        + `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
+    }
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = (x + 16 + w > innerWidth ? Math.max(4, x - w - 12) : x + 16) + 'px';
+    tip.style.top = Math.max(4, Math.min(y + 12, innerHeight - h - 8)) + 'px';
+  }
+
+  function voteBlock(r, key) {
+    const e = elections[key], t = result(r, key);
+    if (!t) return `<h4>${esc(e.name)}</h4>无资料`;
+    const won = e.candidates.find(c => c.won && (!c.county || c.county === r.county));
+    return `<h4>${esc(e.name)}（${r.h3 ? '约 ' : ''}${fmt(Math.round(t.total))} 票）</h4>` + t.rows.slice(0, 3).map(v =>
+        `<div class="v"><span>${dot(v.c)}${esc(v.c.name)}${v.c === won ? ' <span class="note">当选</span>' : ''}</span><span>${(v.share * 100).toFixed(1)}%</span></div>
+         <div class="meter"><i style="width:${v.share * 100}%;background:${partyOf(v.c)[1]}"></i></div>`).join('')
+      + (e.notes[r.county] ? `<div class="note">⚠ ${esc(e.notes[r.county])}</div>` : '');
+  }
+
+  function economy(r) {
+    if (r.income == null) return '<h4>经济</h4>无资料';
+    const all = districts.income_all, diff = Math.round((r.income / all - 1) * 100);
+    const c = counties.get(r.county), rank = r.rank ? `<div class="note">全台第 ${r.rank} / ${r.town ? towns.size : counties.size} 名</div>` : '';
+    return `<h4>经济：每户申报所得中位数</h4><div class="v"><span class="big">${fmt(r.income)} 千元</span><span>${diff >= 0 ? '高' : '低'}于全台 ${Math.abs(diff)}%</span></div>${rank}
+      <div class="note">${r.town ? `${esc(r.county)} ${fmt(c.income)} · ` : ''}全台 ${fmt(all)}（各区中位数加权平均）</div>
+      <div class="note">2021 年居民申报的所得，不代表当地产值</div>`;
+  }
+
+  function card(html) {
+    $('pin').style.display = html ? 'block' : 'none';
+    if (!html) return;
+    $('pin').innerHTML = '<button class="x" aria-label="关闭">✕</button>' + html;
+    $('pin').scrollTop = 0;
+    $('pin').firstChild.onclick = () => select(null);
+  }
+
+  function select(r) {
+    state.pin = r;
+    state.event = null;
+    if (r) $('events').classList.add('closed');
+    card(r && `<h3>${esc(nameOf(r))}${r.h3 ? ' <span class="note">单格</span>' : ''}</h3>`
+      + (r.city ? `<div class="city">★ 城市：${esc(r.city)}</div>` : '')
+      + `<div class="note">${fmt(r.pop)} 人 · ${fmt(r.area, ' km²', 1)}${r.terrain ? ` · ${TERRAIN[r.terrain][0]} · 海拔 ${fmt(r.elev, ' m')} · 坡度 ${fmt(r.slope, '°', 1)}` : ''}</div>`
+      + economy(r) + voteBlock(r, state.election)
+      + Object.keys(elections).filter(k => k !== state.election).map(k => voteBlock(r, k)).join(''));
+    drawEvents();
+    render();
+  }
+
+  function openEvent(e, fly = true) {
+    state.event = e;
+    state.pin = null;
+    card(`<h3>${esc(e.title)}</h3><div class="note">${esc(e.date)} · ${esc(eraName[e.era])}</div>
+      <p>${esc(e.text)}</p>`
+      + (e.disputed ? `<h4>说法不一</h4><div class="note">${esc(e.disputed)}</div>` : '')
+      + `<h4>地点</h4>${e.places.map(p => `<div>${esc(p.name)}${p.approx ? ' <span class="note">大致位置</span>' : ''}</div>`).join('')}
+      <h4>出处</h4>${e.sources.map(s => `<div><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a></div>`).join('')}`);
+    drawEvents();
+    if (fly) {
+      const xs = e.places.map(p => p.lng), ys = e.places.map(p => p.lat);
+      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]], {
+        maxZoom: 10, duration: 900, padding: innerWidth > 700 ? { left: 340, right: 260, top: 80, bottom: 80 } : { left: 30, right: 30, top: 60, bottom: innerHeight * 0.5 }
+      });
     }
     render();
   }
 
+  function drawEvents() {
+    const box = $('events'), list = shownEvents(), top = box.querySelector('ol')?.scrollTop || 0;
+    const eras = [{ id: 'all', name: '全部' }, ...history.eras, { id: 'none', name: '隐藏' }];
+    box.innerHTML = `<button aria-expanded="${!box.classList.contains('closed')}"><span>历史事件（${list.length}）</span><span>${box.classList.contains('closed') ? '▸' : '▾'}</span></button>
+      <div class="body"><div class="eras">${eras.map(e => `<button data-era="${e.id}" aria-pressed="${e.id === state.era}">${esc(e.name)}</button>`).join('')}</div>
+      <ol>${list.map(e => `<li><button data-event="${e.id}" aria-current="${e === state.event}"><span>${e.year}</span>${esc(e.title)}</button></li>`).join('')}</ol></div>`;
+    box.firstChild.onclick = () => { box.classList.toggle('closed'); drawEvents(); };
+    box.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { state.era = b.dataset.era; drawEvents(); render(); });
+    bindEvents(box, true);
+    box.querySelector('ol').scrollTop = top;
+  }
+
+  // ---------- 图例 ----------
   const bar = stops => `<div class="bar" style="background:linear-gradient(90deg,${stops})"></div>`;
-  const ticks = list => `<div class="ticks">${list.map(([t, s]) =>
-    `<span style="left:${(t * 100).toFixed(1)}%">${s}</span>`).join('')}</div>`;
-  const nodata = n => n ? `<div class="row note"><span class="sw" style="background:rgba(${NODATA.slice(0, 3)},.6)"></span>无资料（${n} 格）</div>` : '';
+  const ends = (a, b) => `<div class="row note" style="justify-content:space-between"><span>${a}</span><span>${b}</span></div>`;
+  const seg = (attr, items, on) => `<div class="seg">${items.map(([k, v]) => `<button data-${attr}="${k}" aria-pressed="${k === on}">${esc(v)}</button>`).join('')}</div>`;
+  const UNITS = [['town', '乡镇市区'], ['county', '县市'], ['hex', '格子']];
 
   function legend() {
-    const missing = k => hexes.filter(h => h[k] == null).length;
-    if (layer === 'region') {
-      return `<h2>行政区域</h2><div class="note" style="margin:0">${countyLabels.length} 个县市 · ${townLabels.length} 个乡镇市区</div>
-        <div class="note">不同色系 = 不同县市<br>同色系深浅 = 不同乡镇市区<br>放大可看乡镇名</div>
-        <div class="note">台中市中區，高雄市前金、新興、鹽埕區比一格还小，并入邻区显示</div>`;
-    }
-    if (layer === 'election') {
-      const e = elections[election], lead = new Map(), sum = new Map();
-      for (const { rows } of tallies[election].values()) {
-        const p = partyOf(rows[0].c);
-        lead.set(p, (lead.get(p) || 0) + 1);
+    const u = unit(), unitName = { town: '个乡镇市区', county: '个县市', hex: '格' }[u];
+    const units = state.layer === 'terrain' ? '' : seg('unit', UNITS, state.unit);
+    if (state.layer === 'election') {
+      const e = elections[state.election], lead = new Map(), sum = new Map();
+      for (const r of records(u)) {
+        const t = result(r, state.election), p = t && partyOf(t.rows[0].c);
+        if (p) lead.set(p, (lead.get(p) || 0) + 1);
       }
       const all = e.candidates.reduce((a, c) => a + c.votes, 0);
       e.candidates.forEach(c => sum.set(partyOf(c), (sum.get(partyOf(c)) || 0) + c.votes));
-      return '<div class="seg">' + Object.entries(elections).map(([k, v]) =>
-          `<button data-election="${k}" aria-pressed="${k === election}">${esc(v.name)}</button>`).join('') + '</div>'
-        + '<h2>各格领先者</h2>' + [...Object.values(PARTY), OTHER].filter(p => sum.has(p)).map(p =>
+      return units + seg('election', Object.entries(elections).map(([k, v]) => [k, v.name]), state.election)
+        + [...Object.values(PARTY), OTHER].filter(p => sum.has(p)).map(p =>
           `<div class="row"><span class="sw" style="background:${p[1]}"></span>${p[0]}</div>
-           <div class="note" style="margin:0 0 4px 22px">得票 ${(sum.get(p) / all * 100).toFixed(1)}% · 领先 ${(lead.get(p) || 0).toLocaleString()} 格</div>`).join('')
-        + `<div class="bar" style="margin-top:6px;background:linear-gradient(90deg,${[0, .1, .2, .3, .4].map(m => `rgb(${shadeByMargin('#aeb6c2', m)})`)})"></div>
-           <div class="row note" style="justify-content:space-between"><span>势均力敌</span><span>领先 ≥40 个百分点</span></div>
-           <div class="note">格子大小不代表人数，山区格子多、票很少</div>`
-        + (Object.keys(e.notes).length ? `<div class="note">⚠ ${Object.keys(e.notes).map(esc).join('、')}为验票前票数，点格子看更正值</div>` : '');
+           <div class="note" style="margin:0 0 3px 22px">领先 ${(lead.get(p) || 0).toLocaleString()} ${unitName} · 得票 ${(sum.get(p) / all * 100).toFixed(1)}%</div>`).join('')
+        + bar([0, .1, .2, .3, .4].map(m => `rgb(${shade(OTHER[1], m)})`)) + ends('势均力敌', '领先 ≥40 个百分点')
+        + '<div class="note opt">面积大不代表票多：山区地广人稀</div>'
+        + (Object.keys(e.notes).length ? `<div class="note opt">⚠ ${Object.keys(e.notes).map(esc).join('、')}为验票前票数，点开可看更正值</div>` : '');
     }
-    if (layer === 'terrain') {
-      const n = k => hexes.filter(h => h.terrain === k).length;
-      const rule = { plain: '其余', hill: '200–1000 m 或坡度 > 8°', mountain: '> 1000 m' };
-      return '<h2>地形</h2>' + Object.entries(TERRAIN).map(([k, [name, c]]) =>
-        `<div class="row"><span class="sw" style="background:${c}"></span>${name}（${n(k).toLocaleString()} 格）</div>
-         <div class="note" style="margin:0 0 4px 22px">${rule[k]}</div>`).join('') + nodata(missing('terrain'));
+    if (state.layer === 'income') {
+      const { inc, lo, hi } = scales[u];
+      return units + '<h2>每户申报所得中位数（千元）</h2>' + bar(ORANGE) + ends((u === 'county' ? '' : '≤') + fmt(lo), (u === 'county' ? '' : '≥') + fmt(hi))
+        + '<div class="opt">' + [0.1, 0.25, 0.5, 0.75, 0.9].map(p => {
+          const v = quantile(inc, p);
+          return `<div class="row"><span class="sw" style="background:rgb(${ramp(ORANGE, incT(v))})"></span>P${p * 100}：${fmt(v)}</div>`;
+        }).join('') + `<div class="note">2021 年${u === 'county' ? '，各乡镇中位数加权平均' : ''}</div></div>`;
     }
-    if (layer === 'pop') {
-      const t = [];
-      for (let e = 0; e <= logMax; e += 1) t.push([e / logMax, ['≤1', '10', '100', '1千', '1万', '10万'][e]]);
-      return '<h2>每格人口（对数色阶）</h2>' + bar(BLUE) + ticks(t)
-        + `<div class="note">最高 ${fmt(popMax, ' 人')}</div>` + nodata(missing('pop'));
+    if (state.layer === 'pop') {
+      const m = Math.log10(scales[u].dmax), t = [];
+      for (let e = 0; e <= m; e++) t.push([e / m, ['≤1', '10', '100', '1千', '1万'][e]]);
+      return units + '<h2>人口密度（人/km²，对数）</h2>' + bar(BLUE)
+        + `<div class="ticks">${t.map(([x, s]) => `<span style="left:${(x * 100).toFixed(1)}%">${s}</span>`).join('')}</div>`
+        + `<div class="note">最高 ${fmt(scales[u].dmax)} · 2021 年 9 月</div>`;
     }
-    if (!incomes.length) return '<h2>所得中位数</h2>' + nodata(missing('income_median'));
-    const q = [0.1, 0.25, 0.5, 0.75, 0.9];
-    return '<h2>所得中位数（千元）</h2>' + bar(ORANGE)
-      + `<div class="row note" style="justify-content:space-between"><span>≤${fmt(lo)}</span><span>≥${fmt(hi)}</span></div>`
-      + '<div class="note">格子分位数</div>' + q.map(p => {
-        const v = quantile(incomes, p);
-        return `<div class="row"><span class="sw" style="background:rgb(${ramp(ORANGE, incT(v))})"></span>P${p * 100}：${fmt(v)}</div>`;
-      }).join('') + nodata(missing('income_median'));
+    const rule = { plain: '其余', hill: '200–1000 m 或坡度 > 8°', mountain: '> 1000 m' };
+    return '<h2>地形（按格子）</h2>' + Object.entries(TERRAIN).map(([k, [name, c]]) =>
+      `<div class="row"><span class="sw" style="background:${c}"></span>${name}（${hexes.filter(h => h.terrain === k).length.toLocaleString()} 格）</div>
+       <div class="note" style="margin:0 0 4px 22px">${rule[k]}</div>`).join('');
   }
 
-  function setLayer(name) {
-    layer = name;
-    history.replaceState(null, '', '#' + name);
-    document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === name));
-    drawLegend();
-    if (pinned) pin(pinned); else render();
-  }
-  function drawLegend() {
+  function update() {
+    window.history.replaceState(null, '', '#' + state.layer);
+    cache = new Map();
+    document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === state.layer));
     $('legend').innerHTML = legend();
-    document.querySelectorAll('#legend [data-election]').forEach(b => b.onclick = () => {
-      election = b.dataset.election;
-      setLayer('election');
-    });
+    for (const k of ['unit', 'election']) {
+      document.querySelectorAll(`#legend [data-${k}]`).forEach(b => b.onclick = () => {
+        if (k === 'unit') { state.pin = null; if (!state.event) card(null); }
+        state[k] = b.dataset[k];
+        update();
+      });
+    }
+    if (state.pin) select(state.pin); else render();
   }
-  document.querySelectorAll('#layers button').forEach(b => b.onclick = () => setLayer(b.dataset.layer));
+  document.querySelectorAll('#layers button').forEach(b => b.onclick = () => {
+    const before = unit();
+    state.layer = b.dataset.layer;
+    if (unit() !== before && state.pin) { state.pin = null; card(null); }
+    update();
+  });
+  map.on('zoomend', render);
 
-  $('stat').textContent = `${hexes.length.toLocaleString()} 格 · ${fmt(pops.reduce((a, b) => a + b, 0))} 人 · H3 res ${meta.h3_res}`;
-  $('credit').innerHTML = '资料来源：' + Object.values(meta.sources).map(s =>
+  $('stat').textContent = `${counties.size} 县市 · ${towns.size} 乡镇市区 · ${fmt(districts.towns.reduce((a, t) => a + t.pop, 0))} 人（2021）`;
+  $('credit').lastElementChild.innerHTML = Object.values(meta.sources).map(s =>
       `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>（${esc(s.version)}${s.credit ? '；' + esc(s.credit) : ''}）`).join('、')
-    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。'
-    + '周边陆地轮廓：Natural Earth。';
-  setLayer(layer);
-  window.__civ = { map, hexes };
+    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。周边陆地轮廓：Natural Earth。历史事件为人工整理，出处见各条目。';
+  if (innerWidth <= 700) $('events').classList.add('closed');
+  drawEvents();
+  update();
+  window.__civ = { map, hexes, state };
 }
 </script>
 </body>
