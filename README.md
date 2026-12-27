@@ -12,7 +12,7 @@ python -I checks/verify.py      # 验收
 python -m http.server -d web    # 打开 http://localhost:8000
 ```
 
-`web/` 是纯静态目录，前端库已放在 `web/vendor/`，可直接部署到 GitHub Pages。只有底图图块来自 CARTO，连不上时显示纯色背景，格子不受影响。
+`web/` 是纯静态目录，前端库已放在 `web/vendor/`，推到 `main` 后由 `.github/workflows/pages.yml` 自动部署到 GitHub Pages（仓库 Settings → Pages 的 Source 须选 GitHub Actions）。只有底图图块来自 CARTO，连不上时显示纯色背景，格子不受影响。
 
 ## 数据
 
