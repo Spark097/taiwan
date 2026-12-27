@@ -1,0 +1,74 @@
+"""验收：python -I checks/verify.py。任何一项不通过则退出码为 1。
+
+只读最终产物 web/data/hexes.json 和原始数据，不引用管线里的判断结果。
+"""
+import json
+import sys
+from pathlib import Path
+
+import geopandas as gpd
+import h3
+import pandas as pd
+from shapely.geometry import Polygon
+
+ROOT = Path(__file__).resolve().parent.parent
+EQUAL_AREA = "+proj=laea +lat_0=24 +lon_0=120.5 +datum=WGS84 +units=m"
+# 内政部公布的全国总人口（与村里表分开发布）。换人口期别时在这里补上对应数字。
+OFFICIAL = {
+    "11009": 23_430_948,  # https://www.moi.gov.tw/News_Content.aspx?n=9&s=237197
+    "11409": 23_317_031,
+    "11509": 23_213_251,  # https://www.moi.gov.tw/News_Content.aspx?n=9&s=342353
+}
+FIELDS = {"h3", "county", "town", "elev", "slope", "terrain", "pop", "city", "income_median"}
+failed = []
+
+
+def check(name, ok, detail):
+    print(f"[{'通过' if ok else '失败'}] {name}：{detail}")
+    if not ok:
+        failed.append(name)
+
+
+doc = json.loads((ROOT / "web/data/hexes.json").read_text(encoding="utf-8"))
+hx = pd.DataFrame(doc["hexes"])
+cells = set(hx["h3"])
+
+# 1 结构
+check("字段齐全、格子不重复", all(set(h) == FIELDS for h in doc["hexes"]) and len(cells) == len(hx), f"{len(hx)} 格")
+check("地形、县市、乡镇无缺失", hx[["elev", "slope", "terrain", "county", "town"]].notna().all().all(),
+      f"海拔 {hx['elev'].min():.0f}–{hx['elev'].max():.0f} m；地形 {hx['terrain'].value_counts().to_dict()}")
+print(f"       人口缺失 {hx['pop'].isna().sum()} 格，所得缺失 {hx['income_median'].isna().sum()} 格")
+
+# 2 人口
+ym = pd.read_csv(ROOT / "raw/D3_population/population.csv", dtype=str, nrows=1)["statistic_yyymm"][0]
+total, ref = hx["pop"].sum(), OFFICIAL.get(ym)
+if ref is None:
+    check("全台人口", False, f"OFFICIAL 里没有 {ym} 期的官方总数，请补上")
+else:
+    err = abs(total - ref) / ref
+    check("全台人口误差 < 0.5%", err < 0.005, f"{total:,.0f} / 官方 {ref:,}（{err:.4%}）")
+
+# 3 范围：22 县市都在
+check("22 个县市都有格子", hx["county"].nunique() == 22,
+      "；".join(f"{c} {n}" for c, n in hx["county"].value_counts().items() if c in ("澎湖縣", "金門縣", "連江縣")))
+
+# 4 空洞 / 落海：直接拿村界几何比对
+vill = gpd.read_parquet(ROOT / "pipeline/out/villages.parquet").to_crs(EQUAL_AREA)
+land = gpd.GeoDataFrame(geometry=[vill.make_valid().union_all()], crs=EQUAL_AREA).explode(index_parts=False)
+grid = gpd.GeoDataFrame({"h3": sorted(cells)}, crs=4326, geometry=[
+    Polygon([(x, y) for y, x in h3.cell_to_boundary(c)]) for c in sorted(cells)]).to_crs(EQUAL_AREA)
+grid["area"] = grid.area
+part = gpd.overlay(grid, land, keep_geom_type=True)
+frac = (part.area.groupby(part["h3"]).sum() / grid.set_index("h3")["area"]).reindex(grid["h3"]).fillna(0)
+check("没有格子落在海里（陆地 >= 2%）", (frac >= 0.02).all(),
+      f"最低 {frac.min():.1%}；陆地不足一半的有 {(frac < 0.5).sum()} 格（海岸与小岛）")
+
+ring = {n for c in cells for n in h3.grid_disk(c, 1)} - cells
+holes = [c for c in ring if all(n in cells for n in h3.grid_ring(c, 1))]
+check("没有被完全围住的空格", not holes, f"{len(holes)} 个")
+
+covered = part.area.sum() / land.area.sum()
+check("陆地覆盖率 > 99%", covered > 0.99, f"{covered:.2%}，其余是不足半格的海岸碎片")
+
+print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
+sys.exit(bool(failed))

@@ -1,0 +1,5 @@
+raw/*/*
+!raw/*/.gitkeep
+pipeline/out/
+__pycache__/
+raw/sources.json

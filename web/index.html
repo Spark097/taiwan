@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台湾 Civ 地图</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<style>
+  :root { color-scheme: dark; --bg:#0e1116; --panel:#171b22ee; --line:#2c333d; --ink:#eef1f5; --dim:#a3adba; }
+  * { box-sizing: border-box; }
+  html, body, #map { margin:0; height:100%; background:var(--bg); }
+  body { color:var(--ink); font:14px/1.5 system-ui,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif; }
+  .panel { position:absolute; z-index:2; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+  #title { top:12px; left:12px; padding:8px 14px; }
+  #title h1 { font-size:16px; margin:0; }
+  #title p { margin:0; color:var(--dim); font-size:12px; }
+  #layers { top:12px; right:12px; display:flex; overflow:hidden; }
+  #layers button { all:unset; cursor:pointer; padding:8px 16px; color:var(--dim); }
+  #layers button + button { border-left:1px solid var(--line); }
+  #layers button:hover { color:var(--ink); }
+  #layers button:focus-visible { outline:2px solid #519ced; outline-offset:-2px; }
+  #layers button[aria-pressed=true] { background:#2a3340; color:var(--ink); font-weight:600; }
+  #legend { right:12px; top:62px; padding:10px 14px; width:220px; }
+  #legend h2 { font-size:13px; margin:0 0 6px; }
+  #legend .row { display:flex; align-items:center; gap:8px; }
+  #legend .sw { width:14px; height:14px; border-radius:3px; flex:none; }
+  #legend .bar { height:12px; border-radius:3px; }
+  #legend .ticks { position:relative; height:20px; font-size:11px; color:var(--dim); }
+  #legend .ticks span { position:absolute; transform:translateX(-50%); text-align:center; line-height:1.3; padding-top:3px; white-space:nowrap; }
+  #legend .ticks span:first-child { transform:none; text-align:left; }
+  #legend .note { color:var(--dim); font-size:12px; margin-top:4px; }
+  .info h3 { margin:0; font-size:15px; }
+  .info .city { color:#ffd479; font-size:12px; }
+  .info dl { display:grid; grid-template-columns:auto auto; gap:1px 14px; margin:6px 0 0; }
+  .info dt { color:var(--dim); } .info dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+  #tip { pointer-events:none; padding:10px 12px; display:none; min-width:180px; z-index:3; }
+  #pin { left:12px; bottom:12px; padding:10px 14px; min-width:200px; display:none; }
+  #pin button { all:unset; cursor:pointer; position:absolute; right:10px; top:6px; color:var(--dim); }
+  #credit { right:12px; bottom:12px; max-width:430px; padding:6px 10px; font-size:11px; color:var(--dim); }
+  #credit a { color:inherit; }
+  #msg { left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 18px; }
+  @media (max-width:640px) {
+    #title p { display:none; } #title { padding:6px 10px; } #layers button { padding:7px 11px; }
+    #credit { left:12px; max-width:none; } #pin { bottom:96px; } #legend { width:190px; }
+  }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="title" class="panel"><h1>台湾 Civ 地图</h1><p id="stat"></p></div>
+<div id="layers" class="panel" role="group" aria-label="图层">
+  <button data-layer="terrain">地形</button><button data-layer="pop">人口</button><button data-layer="income">所得</button>
+</div>
+<div id="legend" class="panel"></div>
+<div id="tip" class="panel info"></div>
+<div id="pin" class="panel info"></div>
+<div id="credit" class="panel"></div>
+<div id="msg" class="panel">载入中…</div>
+
+<script src="vendor/h3-js.umd.js"></script>
+<script src="vendor/deck.gl.min.js"></script>
+<script type="module">
+import * as maplibregl from './vendor/maplibre-gl.mjs';
+
+const TERRAIN = { plain:['平原','#199e70'], hill:['丘陵','#c98500'], mountain:['山地','#9085e9'] };
+// 单一色相，暗底上由暗到亮
+const BLUE = ['#0e3d7e','#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'];
+const ORANGE = ['#4a2206','#743509','#a34a0c','#d0621a','#ec8644','#f6b184','#fddcc6'];
+const NODATA = [90, 97, 107, 120];
+const $ = id => document.getElementById(id);
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+const fmt = (v, unit = '', d = 0) => v == null ? '无资料'
+  : v.toLocaleString('zh-TW', { minimumFractionDigits: d, maximumFractionDigits: d }) + unit;
+
+function ramp(stops, t) {
+  t = Math.min(1, Math.max(0, t)) * (stops.length - 1);
+  const i = Math.min(stops.length - 2, Math.floor(t)), f = t - i;
+  const a = rgb(stops[i]), b = rgb(stops[i + 1]);
+  return a.map((x, k) => Math.round(x + (b[k] - x) * f));
+}
+const quantile = (sorted, q) => {
+  const p = (sorted.length - 1) * q, i = Math.floor(p);
+  return sorted[i] + ((sorted[i + 1] ?? sorted[i]) - sorted[i]) * (p - i);
+};
+
+const map = new maplibregl.Map({
+  container: 'map', attributionControl: false,
+  bounds: [[119.9, 21.8], [122.1, 25.4]], fitBoundsOptions: { padding: 30 },
+  minZoom: 5, maxZoom: 13,
+  style: {
+    version: 8,
+    sources: { base: { type: 'raster', tileSize: 256, maxzoom: 19,
+      tiles: ['a', 'b', 'c'].map(s => `https://${s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}@2x.png`) } },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': '#0e1116' } },
+      { id: 'base', type: 'raster', source: 'base' }]
+  }
+});
+map.dragRotate.disable();
+map.touchZoomRotate.disableRotation();
+
+try {
+  const res = await fetch('data/hexes.json');
+  if (!res.ok) throw new Error('hexes.json: HTTP ' + res.status);
+  start(await res.json());
+  $('msg').remove();
+} catch (e) {
+  console.error(e);
+  $('msg').textContent = '资料载入失败：' + e.message;
+}
+
+function start({ meta, hexes }) {
+  const pops = hexes.map(h => h.pop).filter(v => v != null);
+  const incomes = hexes.map(h => h.income_median).filter(v => v != null).sort((a, b) => a - b);
+  const popMax = Math.max(1, ...pops), logMax = Math.log10(popMax);
+  // 两端 1% 截断，避免极端值把色阶压扁
+  const lo = quantile(incomes, 0.01), hi = quantile(incomes, 0.99);
+  const popT = v => Math.log10(Math.max(1, v)) / logMax;
+  const incT = v => (v - lo) / (hi - lo);
+
+  const color = {
+    terrain: h => h.terrain ? rgb(TERRAIN[h.terrain][1]) : NODATA,
+    pop: h => h.pop == null ? NODATA : ramp(BLUE, popT(h.pop)),
+    income: h => h.income_median == null ? NODATA : ramp(ORANGE, incT(h.income_median))
+  };
+
+  let layer = color[location.hash.slice(1)] ? location.hash.slice(1) : 'terrain';
+  let pinned = null;
+  const overlay = new deck.MapLibreOverlay({ interleaved: false, layers: [] });
+  map.addControl(overlay);
+
+  const info = h => `<h3>${esc(h.county)} ${esc(h.town)}</h3>`
+    + (h.city ? `<div class="city">★ 城市：${esc(h.city)}</div>` : '')
+    + `<dl><dt>地形</dt><dd>${h.terrain ? TERRAIN[h.terrain][0] : '无资料'}</dd>
+       <dt>海拔</dt><dd>${fmt(h.elev, ' m')}</dd><dt>坡度</dt><dd>${fmt(h.slope, '°', 1)}</dd>
+       <dt>人口</dt><dd>${fmt(h.pop, ' 人')}</dd>
+       <dt>所得中位数</dt><dd>${fmt(h.income_median, ' 千元')}</dd></dl>`;
+
+  function render() {
+    overlay.setProps({
+      onHover: ({ object, x, y }) => {
+        const tip = $('tip');
+        tip.style.display = object ? 'block' : 'none';
+        if (!object) return;
+        tip.innerHTML = info(object);
+        const w = tip.offsetWidth, h = tip.offsetHeight;
+        tip.style.left = (x + 16 + w > innerWidth ? Math.max(4, x - w - 12) : x + 16) + 'px';
+        tip.style.top = Math.max(4, Math.min(y + 12, innerHeight - h - 8)) + 'px';
+      },
+      onClick: ({ object }) => pin(object || null),
+      layers: [
+        new deck.H3HexagonLayer({
+          id: 'hex', data: hexes, getHexagon: h => h.h3, extruded: false, highPrecision: true,
+          filled: true, stroked: true, getFillColor: color[layer], opacity: 0.9,
+          getLineColor: [14, 17, 22, 160], lineWidthUnits: 'pixels', getLineWidth: 0.6,
+          pickable: true, autoHighlight: true, highlightColor: [255, 255, 255, 90],
+          updateTriggers: { getFillColor: layer }
+        }),
+        new deck.H3HexagonLayer({
+          id: 'pin', data: pinned ? [pinned] : [], getHexagon: h => h.h3, highPrecision: true,
+          extruded: false, filled: false, stroked: true, getLineColor: [255, 255, 255],
+          lineWidthUnits: 'pixels', getLineWidth: 2.5, pickable: false
+        })]
+    });
+  }
+
+  function pin(h) {
+    pinned = h;
+    $('pin').style.display = h ? 'block' : 'none';
+    if (h) {
+      $('pin').innerHTML = '<button aria-label="关闭">✕</button>' + info(h);
+      $('pin').firstChild.onclick = () => pin(null);
+    }
+    render();
+  }
+
+  const bar = stops => `<div class="bar" style="background:linear-gradient(90deg,${stops})"></div>`;
+  const ticks = list => `<div class="ticks">${list.map(([t, s]) =>
+    `<span style="left:${(t * 100).toFixed(1)}%">${s}</span>`).join('')}</div>`;
+  const nodata = n => n ? `<div class="row note"><span class="sw" style="background:rgba(${NODATA.slice(0, 3)},.6)"></span>无资料（${n} 格）</div>` : '';
+
+  function legend() {
+    const missing = k => hexes.filter(h => h[k] == null).length;
+    if (layer === 'terrain') {
+      const n = k => hexes.filter(h => h.terrain === k).length;
+      const rule = { plain: '其余', hill: '200–1000 m 或坡度 > 8°', mountain: '> 1000 m' };
+      return '<h2>地形</h2>' + Object.entries(TERRAIN).map(([k, [name, c]]) =>
+        `<div class="row"><span class="sw" style="background:${c}"></span>${name}（${n(k).toLocaleString()} 格）</div>
+         <div class="note" style="margin:0 0 4px 22px">${rule[k]}</div>`).join('') + nodata(missing('terrain'));
+    }
+    if (layer === 'pop') {
+      const t = [];
+      for (let e = 0; e <= logMax; e += 1) t.push([e / logMax, ['≤1', '10', '100', '1千', '1万', '10万'][e]]);
+      return '<h2>每格人口（对数色阶）</h2>' + bar(BLUE) + ticks(t)
+        + `<div class="note">最高 ${fmt(popMax, ' 人')}</div>` + nodata(missing('pop'));
+    }
+    if (!incomes.length) return '<h2>所得中位数</h2>' + nodata(missing('income_median'));
+    const q = [0.1, 0.25, 0.5, 0.75, 0.9];
+    return '<h2>所得中位数（千元）</h2>' + bar(ORANGE)
+      + `<div class="row note" style="justify-content:space-between"><span>≤${fmt(lo)}</span><span>≥${fmt(hi)}</span></div>`
+      + '<div class="note">格子分位数</div>' + q.map(p => {
+        const v = quantile(incomes, p);
+        return `<div class="row"><span class="sw" style="background:rgb(${ramp(ORANGE, incT(v))})"></span>P${p * 100}：${fmt(v)}</div>`;
+      }).join('') + nodata(missing('income_median'));
+  }
+
+  function setLayer(name) {
+    layer = name;
+    history.replaceState(null, '', '#' + name);
+    document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === name));
+    $('legend').innerHTML = legend();
+    render();
+  }
+  document.querySelectorAll('#layers button').forEach(b => b.onclick = () => setLayer(b.dataset.layer));
+
+  $('stat').textContent = `${hexes.length.toLocaleString()} 格 · ${fmt(pops.reduce((a, b) => a + b, 0))} 人 · H3 res ${meta.h3_res}`;
+  $('credit').innerHTML = '资料来源：' + Object.values(meta.sources).map(s =>
+      `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>（${esc(s.version)}${s.credit ? '；' + esc(s.credit) : ''}）`).join('、')
+    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。'
+    + '底图 © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> © <a href="https://carto.com/attributions" target="_blank" rel="noopener">CARTO</a>';
+  setLayer(layer);
+  window.__civ = { map, hexes };
+}
+</script>
+</body>
+</html>

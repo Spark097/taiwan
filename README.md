@@ -1,1 +1,59 @@
-# taiwan
+# 台湾 Civ 地图 —— 第一阶段：基础底图
+
+台湾（本岛、澎湖、金门、马祖）铺满 H3 res 7 六边形，共 8,050 格，可切换地形、人口、所得三个图层。规格见 [SPEC.md](SPEC.md)。
+
+## 使用
+
+```bash
+pip install -r requirements.txt
+python -I pipeline/fetch.py     # 下载原始数据到 raw/（约 230 MB，约 1 分钟）
+python -I pipeline/build.py     # 重建 web/data/hexes.json（约 10 秒）
+python -I checks/verify.py      # 验收
+python -m http.server -d web    # 打开 http://localhost:8000
+```
+
+`web/` 是纯静态目录，前端库已放在 `web/vendor/`，可直接部署到 GitHub Pages。只有底图图块来自 CARTO，连不上时显示纯色背景，格子不受影响。
+
+## 数据
+
+| # | 数据 | 实际使用 | 资料集 |
+|---|---|---|---|
+| D1 | 村里界 | 2021-09 版，npm `taiwan-atlas` 的简化版 | 7438 |
+| D2 | 海拔 | Copernicus GLO-30（聚合成约 90 m） | 官方 DEM 为 7507 |
+| D3 | 村里人口 | 2021 年 9 月，接口 ODRP014 | 77132 |
+| D4 | 村里所得中位数 | 110 年度（2021 年） | 103066 |
+
+### 与规格不同的地方
+
+- **D1、D2 不是官方原档。** 官方文件只放在 www.tgos.tw 和 www.land.moi.gov.tw，这两个网站拒绝云端机器连接。
+- **统计时点是 2021 年。** 人口和所得要与村界版本对齐，而能自动下载的村界是 2021-09 版。
+- **GLO-30 是地表模型**，含树冠和建筑，森林和市区的海拔会比官方 DEM 略高，靠近分类门槛的格子可能被归到高一级。
+
+### 换成官方最新数据
+
+1. 从 [130549](https://data.gov.tw/dataset/130549) 或 [7438](https://data.gov.tw/dataset/7438) 下载村里界 SHP，解压到 `raw/D1_village_boundary/`
+2. 从 [7507](https://data.gov.tw/dataset/7507) 下载 100 m DEM，把栅格档（.tif / .grd / .asc）放进 `raw/D2_dem100/`；没覆盖到的格子继续用 GLO-30
+3. `python -I pipeline/fetch.py --pop 11410 --income 112`，年月与村界版本对齐
+4. 在 `checks/verify.py` 的 `OFFICIAL` 补上该月的官方总人口
+
+官方 SHP 和官方 DEM 这两条读取路径是按格式说明写的，还没有用真实文件测过。
+
+## 处理规则
+
+- **海岸**：格心在陆地上、或陆地占比 ≥ 50% 才保留；舍弃的碎片并入最近的格子，总量不变。小岛至少保留一格（陆地 ≥ 2%）
+- **范围**：不含东沙、南沙、钓鱼台
+- **村界缺口**：简化版村界缺 40 个里。其中 23 个放回它们留下的缺口，17 个太小的（占人口 0.10%）在同乡镇内分摊
+- **城市**：人口最多的 200 格里，至少两格相连的才标为城市
+
+## 已知限制
+
+- 人口按面积平均分摊，山区大村的人口会被摊到无人的高山上（TODO：按海拔或土地利用修正）
+- 所得是「每个纳税单位（户）综合所得总额」的村里中位数，再按人口加权平均，不是格子内真正的中位数；不申报的人不在内
+
+## 第二阶段接口
+
+`pipeline/out/hex_vill_weights.parquet`：`h3, VILLCODE, area_m2, vill_share, hex_share`。村里级得票数乘以 `vill_share` 再按 `h3` 加总即可。代码第 9 位是 `G` 的是补上的缺口地块，与原村里代码的对应见 `village_units.parquet`。这两个文件由 `build.py` 生成，不进 git。
+
+## 授权
+
+政府资料依[政府資料開放授權條款第 1 版](https://data.gov.tw/license)使用。GLO-30：© DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved。底图 © OpenStreetMap contributors © CARTO。`web/vendor/` 内各库的授权见同目录 LICENSE 文件。
