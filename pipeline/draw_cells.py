@@ -72,13 +72,24 @@ for i in (1, 2, 3):   # 高山：2500 米以上
 for i in (1, 2, 3):   # 农田
     random.seed(40+i); f = fields(RICE); it = [(y, tree(x, y, 8)) for x, y in scatter(5, 60, .8)]
     x, y = scatter(1, 1, .5)[0]; it += [(y, house(x, y, 1.25)), (y+2, tree(x+20, y+5, 8))]; save(f'field-{i}', f + bydepth(it))
-def settle(name, seed, n, gap, spots, k=.7, base=None, trees=6):
-    random.seed(seed); f = fields(RICE) if base is None else base; pts = scatter(n, gap, k); save(name, f + bydepth([(y, spots(x, y)) for x, y in pts] + [(y, tree(x, y, 7.5)) for x, y in scatter(trees, 30, .86, [(a, b, 15) for a, b in pts])]))
-ROADS = lambda c: [f'<g clip-path="url(#h)"><path d="{HP}" fill="{c}"/>' + ''.join(path(f'M{-60+i*42} {250-0}L{200+i*42} 100M{-60+i*42} 0L{220+i*42} 162', st='#e9e4d6', w=4) for i in range(-3, 6)) + '</g>']
-for i in (1, 2): settle(f'village-{i}', 50+i, 17, 19, lambda x, y: house(x, y, random.uniform(1, 1.3)), .52)
-for i in (1, 2): settle(f'hamlet-{i}', 60+i, 9, 22, lambda x, y: house(x, y, random.uniform(1, 1.25)), .42, [], 17)
 def low(x, y): return box(x, y, 15, 13, random.uniform(9, 19), random.choice(HOUSE+['#d9b9a0', '#c9c4b8']), random.choice(['#c8644a', '#9aa39c', '#b9c0bd', '#5f94a0', '#d8d2c2']), 6)
-for i in (1, 2, 3): settle(f'town-{i}', 70+i, 60, 19, low, .84, ROADS('#a9b88a'), 10)
 def high(x, y):
-    t = max(0, 1-math.hypot(x-128, y-128)/105); h = random.uniform(13, 26)+t*random.uniform(14, 66); return box(x, y, 16, 14, h, random.choice(['#e4dccb', '#cfd6da', '#b98a6c', '#8fb0c4', '#d9c3a4', '#a9b4ba', '#c47a5c', '#6f9fbe']), None, 6.5)
-for i in (1, 2, 3): settle(f'city-{i}', 80+i, 85, 18, high, .92, ROADS('#a3a89a'), 6)
+    t = max(0, 1-math.hypot(x-128, y-128)/105); h = random.uniform(13, 24)+t*random.uniform(10, 58); return box(x, y, 16, 14, h, random.choice(['#e4dccb', '#cfd6da', '#b98a6c', '#8fb0c4', '#d9c3a4', '#a9b4ba', '#c47a5c', '#6f9fbe']), None, 6.5)
+def ground(c, parks=0):   # 街区地面：道路加几块公园
+    o = [f'<g clip-path="url(#h)"><path d="{HP}" fill="{c}"/>'] + [path(f'M{-60+i*42} 250L{200+i*42} 100M{-60+i*42} 0L{220+i*42} 162', st='#e9e4d6', w=4) for i in range(-3, 6)]
+    spots = scatter(parks, 78, .62)
+    return o + [path(f'M{x-34:.0f} {y:.0f}L{x:.0f} {y-20:.0f}L{x+34:.0f} {y:.0f}L{x:.0f} {y+20:.0f}Z', '#86b85c', '#5f8a45', 1.4) for x, y in spots] + ['</g>'], [(x, y, 31) for x, y in spots]
+def settle(name, seed, n, gap, draw, k, base, trees, parks=0):   # 房子聚在中间，外围留给田或树
+    random.seed(seed); f, green = ground(base, parks) if isinstance(base, str) else (fields(RICE) if base else [], [])
+    pts = scatter(n, gap, k, green); avoid = [(a, b, 15) for a, b in pts]
+    it = [(y, draw(x, y)) for x, y in pts] + [(y, tree(x, y, 8 if base else 12)) for x, y in scatter(trees, 24 if base else 27, .88, avoid)]
+    it += [(y+dy, tree(x+dx, y+dy, 8)) for x, y, _ in green for dx, dy in ((-15, 0), (2, -7), (15, 2), (0, 9))]
+    save(name, f + bydepth(it))
+house_ = lambda x, y: house(x, y, random.uniform(1.05, 1.3))
+for i in (1, 2, 3):   # 每格约 5 平方公里；人数分级见 web/index.html 的 sceneOf()
+    settle(f'village-{i}', 50+i, 9, 20, house_, .36, True, 6)
+    settle(f'suburb-{i}', 90+i, 24, 19, low, .5, True, 7)
+    settle(f'town-{i}', 70+i, 44, 21, low, .84, '#a4c078', 18, 1)
+    settle(f'city-{i}', 80+i, 62, 20, high, .9, '#a6ad94', 8, 2)
+    settle(f'hamlet-{i}', 60+i, 6, 22, house_, .3, False, 17)
+    settle(f'valley-{i}', 100+i, 22, 19, low, .46, False, 14)

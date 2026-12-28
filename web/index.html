@@ -431,17 +431,18 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
   }
 
   // 格子画面：按每格的地形、海拔、人口选图（data 里的真实数值），同类有几张轮着用
-  const SCENE_ZOOM = 9.5, VARIANTS = { city: 3, town: 3, village: 2, field: 3, hamlet: 2, forest: 3, ridge: 3, peak: 3 };
-  const sceneOf = h => h.pop > 15000 ? 'city' : h.pop > 3500 ? 'town'
-    : h.terrain === 'plain' ? h.pop > 500 ? 'village' : 'field'
-    : h.terrain === 'hill' ? h.pop > 500 ? 'hamlet' : 'forest' : h.elev >= 2600 ? 'peak' : 'ridge';
+  const SCENE_ZOOM = 9.5, KINDS = ['field', 'village', 'suburb', 'town', 'city', 'forest', 'hamlet', 'valley', 'ridge', 'peak'];   // 每类 3 张轮着用
+  // 一格约 5 平方公里：4 万人以上才是密集市区，6 千人以下仍以田或树林为主
+  const sceneOf = h => h.pop > 40000 ? 'city' : h.pop > 15000 ? 'town'
+    : h.terrain === 'plain' ? h.pop > 6000 ? 'suburb' : h.pop > 1500 ? 'village' : 'field'
+    : h.pop > 6000 ? 'valley' : h.pop > 1000 ? 'hamlet' : h.terrain === 'hill' ? 'forest' : h.elev >= 2600 ? 'peak' : 'ridge';
   const inScene = () => state.layer === 'terrain' && !state.tour && map.getZoom() >= SCENE_ZOOM;
   let sceneArt, scenes;
   function sceneLayer() {
-    sceneArt ||= atlas(Object.entries(VARIANTS).flatMap(([k, n]) => [...Array(n)].map((_, i) => `cell/${k}-${i + 1}`)), 320, 6);   // 用到才下载
+    sceneArt ||= atlas(KINDS.flatMap(k => [1, 2, 3].map(i => `cell/${k}-${i}`)), 320, 6);   // 用到才下载
     scenes ||= hexes.filter(h => h.terrain && !housed.has(h.h3)).map(h => {
       const kind = sceneOf(h), [lat, lng] = h3.cellToLatLng(h.h3), spin = [...h.h3].reduce((n, c) => (n * 31 + c.charCodeAt()) % 9973, 7);
-      return { at: [lng, lat], art: `cell/${kind}-${spin % VARIANTS[kind] + 1}` };
+      return { at: [lng, lat], art: `cell/${kind}-${spin % 3 + 1}` };
     }).sort(byNorth);
     return sceneArt.image && new deck.IconLayer({
       id: 'scene', data: scenes, getPosition: d => d.at, getIcon: d => d.art, sizeUnits: 'meters', getSize: 2900 * 320 / 256,
