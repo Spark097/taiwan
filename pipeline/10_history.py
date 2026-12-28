@@ -6,7 +6,7 @@ import json
 
 import pandas as pd
 
-from common import RAW, WEB_DATA
+from common import RAW, WEB_DATA, relabel, town_locator
 
 DATES = {
     "president": {1996: "1996-03-23", 2000: "2000-03-18", 2004: "2004-03-20", 2008: "2008-03-22", 2012: "2012-01-14",
@@ -27,31 +27,19 @@ NOTES = {
     "mayor2022": "嘉义市延到 12 月 18 日投票",
     "legislator2001": "台北县的乡镇资料比官方合计少 0.12%",
 }
-COUNTY = {"台北縣": "新北市", "台中縣": "台中市", "台南縣": "台南市", "高雄縣": "高雄市", "桃園縣": "桃園市"}
-TOWN = {("高雄縣", "三民鄉"): "那瑪夏區", ("台南市", "中區"): "中西區", ("台南市", "西區"): "中西區",
-        ("彰化縣", "員林鎮"): "員林市", ("苗栗縣", "頭份鎮"): "頭份市"}
 SMALL = 0.01   # 立委选举里，全台得票不到 1% 的政党并成「其他政黨」
 REST = "其他政黨"
 
 
 def main():
-    now = json.loads((WEB_DATA / "districts.json").read_text(encoding="utf-8"))["towns"]
-    # 今天的名称里「台」「臺」混用，比对时统一
-    place = {(t["county"], t["town"].replace("臺", "台")): (t["county"], t["town"]) for t in now}
-
-    def locate(county, town):
-        c = COUNTY.get(county, county)
-        for name in (TOWN.get((county, town)), town, town[:-1] + "區"):
-            if (c, name) in place:
-                return place[c, name]
-        raise SystemExit(f"对应不到今天的乡镇：{county}{town}")
-
+    locate = town_locator()
     t = pd.read_csv(RAW / "D6_election" / "history_town.csv", keep_default_na=False)
     top = pd.read_csv(RAW / "D6_election" / "history_county.csv", keep_default_na=False)
     for d in (t, top):
         for c in ("county", "town"):
             if c in d:
                 d[c] = d[c].str.replace("臺", "台").str.strip()
+    relabel(t)
     where = {k: locate(*k) for k in t[["county", "town"]].drop_duplicates().itertuples(index=False, name=None)}
     t["now"] = [where[k] for k in zip(t["county"], t["town"])]
     doc = {}

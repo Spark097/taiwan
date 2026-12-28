@@ -142,6 +142,37 @@ bad = [e["title"] for e in ev["events"] if e.get("type") not in kinds_ or not se
        or ("vote" in e and e["vote"] not in {**past, **el})]
 check("事件都有类型，支线和选举连结有效", not bad, f"不符 {bad}")
 
+# 9 公投与投票率：乡镇加总与中选会县市资料、全国公告一致
+bal = json.loads((ROOT / "web/data/ballots.json").read_text(encoding="utf-8"))
+ref_top = pd.read_csv(ROOT / "raw/D7_referendum/ballots_county.csv").groupby("key")[["voted", "eligible", "agree", "disagree"]].sum()
+total = lambda rows: [sum(r[i] for r in rows if r) for i in (0, 1)]
+whole = lambda k: [a + sum(v[i] for v in bal["extra"].get(k, {}).values()) for i, a in enumerate(total(bal["turnout"][k]))]
+bad = [k for k in bal["turnout"] if whole(k) != ref_top.loc[k, ["voted", "eligible"]].tolist()]
+bad += [k for k, rows in bal["votes"].items() if total(rows) != ref_top.loc[k, ["agree", "disagree"]].tolist()]
+check("公投与投票率的乡镇加总与官方一致", not bad and len(bal["towns"]) == 368 and len(bal["votes"]) == 23 and set(past) | set(el) <= set(bal["turnout"]),
+      f"{len(bal['votes'])} 案、{len(bal['turnout'])} 场；不符 {bad}")
+off = [k for k, rows in bal["turnout"].items() for r in rows if r and not 0 < r[0] <= r[1]]
+check("投票人数不超过选举人数", not off, f"不符 {off[:5]}")
+# 全国数字另以中选会公布的总计核对
+known = {"ref2026-22": [7434677, 4557768], "ref2025-21": [4341432, 1511693], "ref2022-1": [5647102, 5016427], "ref2008-3": [3891170, 363494]}
+check("公投全国票数与公布的总计一致", all(total(bal["votes"][k]) == v for k, v in known.items()), f"{len(known)} 案")
+# 有效票不会多于投票人数
+wide = [(k, i) for k, e in past.items() for i, t in enumerate(bal["towns"])
+        if t in e["towns"] and bal["turnout"][k][i] and sum(n for _, n in e["towns"][t]) > bal["turnout"][k][i][0]]
+check("得票数不超过投票人数", not wide, f"不符 {wide[:5]}")
+# 乡镇名称有没有贴错：2001 年县市长和立委同一天投票，县市长的选举人还包含原住民，不可能比立委少
+size = lambda k, i: (bal["turnout"][k][i] or [0, 0])[1]
+less = [t for i, t in enumerate(bal["towns"]) if t[:3] not in ("台北市", "高雄市") and size("mayor2002", i) < 0.985 * size("legislator2001", i)]
+check("2001 年同日两种选举的乡镇选举人数相符", not less, f"不符 {less[:8]}")
+# 其他场次：和前后两场总统选举相比不应忽大忽小（人口很少或外流的离岛除外）
+jump = []
+order = [k for k in sorted(bal["turnout"], key=lambda k: k[-4:]) if k.startswith(("president", "mayor"))]
+for i, t in enumerate(bal["towns"]):
+    seq = [(k, size(k, i)) for k in order if size(k, i)]
+    jump += [(k, t) for (_, a), (k, b), (_, c) in zip(seq, seq[1:], seq[2:]) if b > 3000 and t[:3] not in ("金門縣", "連江縣") and not 0.8 < b / (a * c) ** 0.5 < 1.25]
+check("各乡镇选举人数逐届连续", not jump, f"不符 {jump[:6]}")
+check("事件连到的公投存在", all(e["ref"] in bal["votes"] for e in ev["events"] if "ref" in e), f"{sum(1 for e in ev['events'] if 'ref' in e)} 件")
+
 lm = json.loads((ROOT / "web/data/landmarks.json").read_text(encoding="utf-8"))["landmarks"]
 def gap(p):   # 离写明的乡镇多远（公尺）；港口、海上景点容许 1.5 公里
     q = gpd.GeoSeries([Point(p["lng"], p["lat"])], crs=4326).to_crs(3826)[0]

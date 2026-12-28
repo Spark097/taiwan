@@ -222,6 +222,83 @@ def fetch_history():
             w.writerows(data)
 
 
+def fetch_ballots():
+    """每场选举的投票人数、选举人数，以及全国性公投的同意、不同意票，都到乡镇市区。
+
+    逐县市加总后要和官方县市合计相符，否则停下。
+    """
+    base = "https://db.cec.gov.tw/static/"
+
+    def rows(path, may_miss=False):
+        for i in range(4):
+            try:
+                with urllib.request.urlopen(base + path, timeout=60) as r:
+                    return [x for part in json.loads(r.read()).values() for x in part]
+            except urllib.error.HTTPError as e:
+                if e.code == 404 and may_miss:
+                    return []
+                err = e
+            except (OSError, http.client.HTTPException, ValueError) as e:
+                err = e
+            time.sleep(2 ** i)
+        sys.exit(f"下载失败 {base + path}：{err}")
+
+    cases = [t for part in json.loads(get(base + "referendums/list/N.json")) for t in part["theme_items"]]
+    ref = [{"key": f"ref{t['vote_date'][:4]}-{t['case_no']}", "date": t["vote_date"], "no": t["case_no"], "type": t["case_type"],
+            "topic": t["topic"], "result": t["vote_result"], "theme": t["theme_id"]} for t in cases if t["has_data"]]
+    with open(RAW / "D7_referendum" / "cases.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.DictWriter(f, ref[0])
+        w.writeheader()
+        w.writerows(ref)
+    themes = [(key, f"elections/data/profiles/ELC/{t[0]}/{t[1]}/{t[2]}") for key, ts in HISTORY.items() for t in ts]
+    themes += [(key, f"elections/data/profiles/ELC/{s}/00/{t}") for key, ts in ELECTIONS.items() for s, t in ts]
+    themes += [(r["key"], f"referendums/data/profiles/{r['type']}/{r['theme']}") for r in ref]
+    cols = ["votable_population", "vote_ticket", "agree_ticket", "disagree_ticket"]
+    total = lambda rs: [sum(r.get(c) or 0 for r in rs) for c in cols]
+    with ThreadPoolExecutor(16) as ex:
+        tops = list(ex.map(lambda t: rows(t[1] + "/C/00_000_00_000_0000.json"), themes))
+        codes = {}   # 同一个县市在不同年份的资料里代码不同
+        for r in (r for top in tops for r in top):
+            for a in (("prv_code", "city_code"), ("ris_prv_code", "ris_city_code")):
+                if r.get(a[0]):
+                    codes.setdefault(r["area_name"], {})[f"{r[a[0]]}_{r[a[1]]}"] = 1
+
+        def one(job):
+            (key, path), county, want = job
+            best = None
+            for code in codes[county]:
+                got = rows(f"{path}/D/{code}_00_000_0000.json", may_miss=True)
+                off = max(abs(a - b) for a, b in zip(total(got), want))
+                if got and (best is None or off < best[0]):
+                    best = off, got
+                if got and not off:
+                    break
+            if best is None or best[0] > want[0] * 0.003:
+                return f"{key} {county}：乡镇加总与官方合计 {want} 差 {best and best[0]}"
+            if best[0]:
+                print(f"  {key} {county} 投票人数：乡镇加总与官方合计差 {best[0]}")
+            return [[key, county, r["area_name"]] + [r.get(c) or 0 for c in cols] for r in best[1]]
+        jobs, tally = [], []
+        for theme, top in zip(themes, tops):
+            for county in dict.fromkeys(r["area_name"] for r in top):
+                want = total([r for r in top if r["area_name"] == county])
+                if want[1]:
+                    tally.append([theme[0], county] + want)
+                    jobs.append((theme, county, want))
+        parts = list(ex.map(one, jobs))
+    wrong = [p for p in parts if isinstance(p, str)]
+    if wrong:
+        sys.exit("\n".join(wrong))
+    for name, head, data in (("ballots_county", ["key", "county"], tally),
+                             ("ballots_town", ["key", "county", "town"], [r for p in parts for r in p])):
+        with open(RAW / "D7_referendum" / f"{name}.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(head + ["eligible", "voted", "agree", "disagree"])
+            w.writerows(data)
+    return {"name": "中央選舉委員會公民投票資料庫（含歷次投票率）", "version": f"2004 至 2026 年全國性公投，{time.strftime('%Y-%m-%d')} 下载",
+            "url": "https://db.cec.gov.tw/Referendum"}
+
+
 def fetch_glo30():
     def one(t):
         n = f"Copernicus_DSM_COG_10_N{t[0]:02d}_00_E{t[1]:03d}_00_DEM"
@@ -239,10 +316,10 @@ def main():
     a.add_argument("--pop", default="11009", help="人口统计年月（民国 yyymm）")
     a.add_argument("--income", default="110", help="所得年度（民国）")
     a = a.parse_args()
-    for d in ("D1_village_boundary", "D2_dem100", "D2b_glo30", "D3_population", "D4_income", "D5_land", "D6_election"):
+    for d in ("D1_village_boundary", "D2_dem100", "D2b_glo30", "D3_population", "D4_income", "D5_land", "D6_election", "D7_referendum"):
         (RAW / d).mkdir(parents=True, exist_ok=True)
     jobs = {"D1": fetch_boundary, "D2b": fetch_glo30, "D3": lambda: fetch_population(a.pop),
-            "D4": lambda: fetch_income(a.income), "D6": fetch_elections, "history": fetch_history, "land": fetch_land}
+            "D4": lambda: fetch_income(a.income), "D6": fetch_elections, "D7": fetch_ballots, "history": fetch_history, "land": fetch_land}
     with ThreadPoolExecutor(len(jobs)) as ex:
         s = {k: f.result() for k, f in {k: ex.submit(job) for k, job in jobs.items()}.items()}
     del s["land"], s["history"]
