@@ -465,25 +465,18 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const [lat, lng] = h3.cellToLatLng(cell), slots = SLOTS[Object.keys(SLOTS).find(n => n >= list.length)];
     list.forEach((l, i) => {
       const [x, y, size] = slots[i];
-      Object.assign(l, { lead: !i, center: [lng, lat], size: size * HEX_M, at: [lng + x * HEX_M / KM / Math.cos(lat * Math.PI / 180), lat - y * HEX_M / KM] });
+      Object.assign(l, { size: size * HEX_M, at: [lng + x * HEX_M / KM / Math.cos(lat * Math.PI / 180), lat - y * HEX_M / KM] });
     });
   }
   const landmarkArt = atlas([...new Set(landmarks.map(l => l.art))], 384, 7);
-  // 缩小时格子只有几个像素，地标保持看得清的最小尺寸，但仍钉在自己的格子上；挤在一起时先放重点的
+  // 大小永远跟格子一致，不另外放大；格子小到看不清时就不画，放大后再出现
+  const BADGE_PX = 15, badgesFit = () => HEX_M / metersPerPixel() >= BADGE_PX;
   function badgeLayer() {
-    const focus = state.pin?.county, mpp = metersPerPixel(), least = innerWidth < 700 ? 40 : 48, far = HEX_M / mpp < least;
-    const shown = landmarks.filter(l => state.kinds.has(l.kind) && (!focus || l.town.startsWith(focus)));
-    const placed = [], tier = focus ? 3 : map.getZoom() < 7.9 ? 1 : map.getZoom() < 8.8 ? 2 : 3;
-    const data = !far ? shown : shown.filter(l => {
-      if (l.tier > tier) return false;
-      if (!l.lead && shown.some(o => o.lead && o.center[0] === l.center[0] && o.center[1] === l.center[1])) return false;
-      const { x, y } = map.project(l.center);
-      if (placed.some(([a, b]) => Math.abs(a - x) < least * .78 && Math.abs(b - y) < least * .6)) return false;
-      return placed.push([x, y]);
-    });
+    const focus = state.pin?.county;
     return new deck.IconLayer({
-      id: 'badges', data: data.sort(byNorth), getPosition: l => far ? l.center : l.at, getIcon: l => l.art, sizeUnits: 'meters', getSize: l => far ? HEX_M : l.size,
-      sizeMinPixels: far ? least : 0, iconAtlas: landmarkArt.image, iconMapping: landmarkArt.map, pickable: true, updateTriggers: { getPosition: far, getSize: far }
+      id: 'badges', data: landmarks.filter(l => state.kinds.has(l.kind) && (!focus || l.town.startsWith(focus))).sort(byNorth),
+      getPosition: l => l.at, getIcon: l => l.art, sizeUnits: 'meters', getSize: l => l.size,
+      iconAtlas: landmarkArt.image, iconMapping: landmarkArt.map, pickable: true
     });
   }
 
@@ -548,6 +541,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
           updateTriggers: { getFillColor: version, getLineColor: version }
         }),
         inScene() && sceneLayer(),
+        !tour && landmarkArt.image && badgesFit() && badgeLayer(),   // 压在边界线下面，看起来是格子的一部分
         // 选中后只画所在县市的区界，其他县市的收起来
         unit() !== 'county' && !tour && lines('town-border', focus ? townEdgesOf.get(focus) || [] : townEdges, [0, 0, 0], focus || near ? 2.4 : 0.9),
         lines('county-border', countyEdges, [0, 0, 0, focus || tour ? 150 : 255], focus || tour ? 2 : near ? 6 : 3.4),
@@ -557,7 +551,6 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         pin && pin.id !== focus && lines('selected-back', outline(pin), [0, 0, 0], 7),
         pin && pin.id !== focus && lines('selected', outline(pin), [255, 214, 110], 4),
         ...(tour ? railLayers() : state.thread ? threadLayers() : []),
-        !tour && landmarkArt.image && badgeLayer(),   // 压在名称和图钉下面，不挡字
         ...nameLayers(near, byTown),
         new deck.ScatterplotLayer({
           id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
@@ -1021,7 +1014,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     window.history.replaceState(null, '', '#' + state.layer);
     cache = new Map();
     document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === state.layer));
-    $('legend').innerHTML = legend() + `<div class="kinds"><span class="note">地图标志</span>${kinds.map(k =>
+    $('legend').innerHTML = legend() + `<div class="kinds"><span class="note">地图标志（放大后出现在格子里）</span>${kinds.map(k =>
       `<button data-kind="${k.id}" aria-pressed="${state.kinds.has(k.id)}" title="${esc(k.name)}" aria-label="${esc(k.name)}"><img src="${artUrl(k.art)}" alt=""><span>${esc(k.name)}</span></button>`).join('')}</div>`;
     document.querySelectorAll('#legend [data-kind]').forEach(b => b.onclick = () => {
       state.kinds.delete(b.dataset.kind) || state.kinds.add(b.dataset.kind);
