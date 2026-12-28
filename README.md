@@ -111,7 +111,7 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ### 事件类型与人物支线
 
-`web/data/events.json` 的每件事有 `type`（抗争、镇压、制度）；`roles` 把事件挂到人物支线（`threads`：柯文哲、韩国瑜、沈伯洋），`vote` 连到那场选举的地图。支线的串法是本站整理，不是学界定论。
+`web/data/events.json` 的每件事有 `type`（抗争、镇压、制度）；`roles` 把事件挂到人物支线（`threads`：柯文哲、韩国瑜、沈伯洋三人合看，民进党自成一条，用 `phases` 分阶段），`vote` 连到那场选举的地图。支线的串法是本站整理，不是学界定论。
 
 对照表 `pipeline/out/hex_vill_weights.parquet`（`h3, VILLCODE, area_m2, vill_share, hex_share`）由 `build.py` 生成，不进 git。代码第 9 位是 `G` 的是补上的缺口地块。
 

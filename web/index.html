@@ -66,7 +66,8 @@
   #legend .line + .bar { margin-top:6px; }
   .chart { margin-top:8px; } .chart .key { display:flex; flex-wrap:wrap; gap:0 9px; font-size:11px; } .chart .key i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; } .chart .key .note { margin:0 !important; font-size:11px !important; }
   .chart svg { display:block; } .chart text { font-size:10px; fill:var(--dim); } .chart .end { font-size:11px; fill:var(--ink); } .chart .grid { stroke:#3f4854; fill:none; } .chart .now { stroke:#fff; stroke-width:1; opacity:.6; } .chart rect { fill:transparent; cursor:pointer; } .chart rect:hover { fill:#ffffff14; } .chart rect:focus-visible { outline:2px solid #519ced; }
-  .chart circle, .chart path { pointer-events:none; }
+  .chart circle, .chart path { pointer-events:none; } .chart .hit { cursor:pointer; } .chart .hit circle { pointer-events:all; } .chart .hit:focus-visible { outline:2px solid #519ced; }
+  #pin .phase { margin-top:14px; padding-top:9px; border-top:1px solid var(--line); color:var(--ink); font-size:13px; } #pin .phase span { float:right; color:var(--dim); font-weight:400; } #pin .phase ~ .pick { margin-top:3px; }
   #pin details { margin-top:6px; font-size:12px; } #pin summary { cursor:pointer; color:var(--dim); } #pin table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; } #pin th { color:var(--dim); font-weight:400; } #pin td, #pin th { text-align:right; padding:1px 2px; white-space:nowrap; } #pin td:first-child, #pin td:last-child, #pin th:last-child { text-align:left; }
   #pin .go { all:unset; cursor:pointer; display:block; margin:8px 0 2px; padding:5px 10px; text-align:center; border-radius:6px; background:#2a3340; border:1px solid #46525f; }
   #pin .role i, .who small i, #left .t i, #events .eras i { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
@@ -127,6 +128,7 @@
     #left { width:auto; right:12px; top:auto; bottom:44px; max-height:46%; }
     #pin { flex:0 1 auto; max-height:none; }
   }
+  @media (max-width:700px) { #events.closed { flex-shrink:0; } }
 </style>
 </head>
 <body>
@@ -477,7 +479,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     if (html !== reign) $('reign').innerHTML = reign = html;
   }
   const eraName = Object.fromEntries(history.eras.map(e => [e.id, e.name]));
-  const inThread = e => state.thread && e.roles && (state.thread === 'all' || state.thread in e.roles);
+  const inThread = e => state.thread && e.roles && threadsOn().some(t => t.id in e.roles);
   const shownEvents = () => state.thread ? history.events.filter(inThread) : state.era === 'none' ? []
     : history.events.filter(e => (state.era === 'all' || e.era === state.era) && (!state.type || e.type === state.type));
   const typeColor = Object.fromEntries(history.types.map(t => [t.id, t.color]));
@@ -653,30 +655,54 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
   }
 
   // ---------- 人物支线：把一个人的几站按时间连起来 ----------
-  const threadsOn = () => history.threads.filter(t => state.thread === 'all' || state.thread === t.id);
+  const threadsOn = () => history.threads.filter(t => state.thread === 'all' ? t.group === 'wave' : state.thread === t.id);
   const stopsOf = t => history.events.filter(e => e.roles && t.id in e.roles);
   function threadLayers() {
-    return threadsOn().flatMap(t => {
+    // 政党支线有二十多站、反复回到台北，连线会缠成一团，只标地点；路线坐火车时再看
+    return threadsOn().filter(t => !t.phases).flatMap(t => {
       const s = stopsOf(t).map(station), legs = s.slice(1).map((b, i) => [s[i], b]).filter(([a, b]) => distance(a, b) > 1e-4).map(([a, b]) => track(a, b));
       return [lines('thread-back-' + t.id, legs, [0, 0, 0], 7), lines('thread-' + t.id, legs, rgb(PARTY[t.party][1]), 4)];
     });
+  }
+  // 一个政党的支线：三种选举的全台得票率走势，加上分阶段的大事
+  const LINE = { president: '#0aac23', mayor: '#d9dde3', legislator: '#a06be8' };
+  function partyCard(t, list, item) {
+    const w = 258, H = 128, L = 2, R = 4, T = 16, B = 30, t0 = yearOf(t.phases[0].from), t1 = yearOf('2027-06-01');
+    const x = day => L + (yearOf(day) - t0) / (t1 - t0) * (w - L - R), y = v => T + (1 - v / 0.65) * (H - T - B);
+    const start = t.phases.map(p => x(p.from)), end = i => start[i + 1] ?? w - R;
+    const chart = `<div class="chart"><div class="key">${Object.entries(LINE).map(([k, c]) => `<span><i style="background:${c}"></i>${KIND[k]}</span>`).join('')}<span class="note">全台得票率</span></div>
+      <svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="group" aria-label="${esc(t.name)}历届全台得票率">
+      ${t.phases.map((p, i) => `<path d="M${start[i]} ${T - 14}H${end(i)}V${y(0)}H${start[i]}Z" fill="${i % 2 ? '#ffffff12' : '#ffffff05'}"/><text x="${(start[i] + end(i)) / 2}" y="${T - 4}" text-anchor="middle">${i + 1}</text>`).join('')}
+      <path d="M${L} ${y(.5)}H${w - R}" class="grid" stroke-dasharray="2 3"/><path d="M${L} ${y(0)}H${w - R}" class="grid"/><text x="${L + 2}" y="${y(.5) - 2}">50%</text>
+      ${Object.entries(LINE).map(([k, c]) => { const pts = series(k).map(e => [x(e.date), y(shareOf(null, e.key, t.party)), e, shareOf(null, e.key, t.party)]);
+        return `<path d="M${pts.map(q => `${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join('L')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>` + pts.map(q => { const say = `${q[2].name}|${t.name} ${(q[3] * 100).toFixed(1)}%`;
+          return `<g class="hit" tabindex="0" role="button" data-pick="${q[2].key}" data-say="${esc(say)}" aria-label="${esc(say.replace('|', '，'))}"><circle cx="${q[0]}" cy="${q[1]}" r="6" fill="transparent"/><circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="${c}"/></g>`; }).join(''); }).join('')}
+      ${list.map(e => `<path d="M${x(e.at)} ${y(0) + 4}v7" stroke="#aeb6c2" stroke-width="1.5"/>`).join('')}
+      ${[1980, 1990, 2000, 2010, 2020].map(v => `<text x="${x(v + '-01-01')}" y="${H - 3}" text-anchor="middle">${v}</text>`).join('')}</svg></div>`;
+    return `<h3>${esc(t.name)}怎么走到今天</h3><p>${esc(t.text)}</p>${chart}` + t.phases.map((p, i) => {
+      const mine = list.filter(e => e.at >= p.from && !(t.phases[i + 1] && e.at >= t.phases[i + 1].from));
+      return `<h4 class="phase">${i + 1}　${esc(p.name)}<span>${p.from.slice(0, 4)}–${t.phases[i + 1] ? t.phases[i + 1].from.slice(0, 4) : '今'}</span></h4><div class="note">${esc(p.text)}</div><ul class="pick">${mine.map(item).join('')}</ul>`;
+    }).join('');
   }
   function openThread(id) {
     if (innerWidth <= 700) $('events').classList.add('closed');
     state.thread = state.thread === id ? null : id;
     state.event = state.pin = null;
     if (state.thread) {
-      const on = threadsOn(), x = day => (yearOf(day) - 2014) / 13.2 * 100, list = shownEvents();
+      const on = threadsOn(), [solo] = on, x = day => (yearOf(day) - 2014) / 13.2 * 100, list = shownEvents();
       const shared = list.filter(e => on.filter(t => t.id in e.roles).length > 1);
-      card(`<h3>${on.length > 1 ? '三股热潮怎么接上' : esc(on[0].name)}</h3>
+      const item = e => `<li><button data-event="${e.id}"><span>${e.year}</span><span class="who">${esc(e.title)}${on.filter(t => t.id in e.roles).map(t =>
+          `<small><i style="background:${PARTY[t.party][1]}"></i>${on.length > 1 ? esc(t.name) + '：' : ''}${esc(e.roles[t.id])}</small>`).join('')}</span></button></li>`;
+      if (solo.phases) card(partyCard(solo, list, item));
+      else card(`<h3>${on.length > 1 ? '三股热潮怎么接上' : esc(on[0].name)}</h3>
         <div class="lanes">${shared.map(e => `<u style="left:calc(58px + (100% - 66px) * ${x(e.at) / 100})"></u>`).join('')}
         ${on.map(t => `<div><b style="color:${PARTY[t.party][1]}">${esc(t.name)}</b><p>${stopsOf(t).map(e =>
           `<button data-event="${e.id}" title="${e.year} ${esc(e.title)}" aria-label="${e.year} ${esc(e.title)}" style="left:${x(e.at)}%;background:${PARTY[t.party][1]}"></button>`).join('')}</p></div>`).join('')}
         <div class="years"><b></b><p>${[2014, 2018, 2022, 2026].map(y => `<i style="left:${x(y + '-06-01')}%">${y}</i>`).join('')}</p></div></div>
         ${on.length > 1 ? `<p class="note">${esc(history.threads_note)}</p>` : `<p>${esc(on[0].text)}</p>`}
-        <ul class="pick">${list.map(e => `<li><button data-event="${e.id}"><span>${e.year}</span><span class="who">${esc(e.title)}${on.filter(t => t.id in e.roles).map(t =>
-          `<small><i style="background:${PARTY[t.party][1]}"></i>${on.length > 1 ? esc(t.name) + '：' : ''}${esc(e.roles[t.id])}</small>`).join('')}</span></button></li>`).join('')}</ul>`);
+        <ul class="pick">${list.map(item).join('')}</ul>`);
       bindEvents($('pin'), true);
+      bindChart($('pin'));
       map.fitBounds(boundsOf(list.map(station)), roomy({ maxZoom: 9 }));
     } else card(null);
     drawEvents();
