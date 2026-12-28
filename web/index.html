@@ -67,6 +67,8 @@
   .chart { margin-top:8px; } .chart .key { display:flex; flex-wrap:wrap; gap:0 9px; font-size:11px; } .chart .key i { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:4px; } .chart .key .note { margin:0 !important; font-size:11px !important; }
   .chart svg { display:block; } .chart text { font-size:10px; fill:var(--dim); } .chart .end { font-size:11px; fill:var(--ink); } .chart .grid { stroke:#3f4854; fill:none; } .chart .now { stroke:#fff; stroke-width:1; opacity:.6; } .chart rect { fill:transparent; cursor:pointer; } .chart rect:hover { fill:#ffffff14; } .chart rect:focus-visible { outline:2px solid #519ced; }
   .chart circle, .chart path { pointer-events:none; } .chart .hit { cursor:pointer; } .chart .hit circle { pointer-events:all; } .chart .hit:focus-visible { outline:2px solid #519ced; }
+  #legend .go { all:unset; cursor:pointer; display:block; margin:8px 0; padding:5px 8px; text-align:center; font-size:12px; border-radius:6px; background:#2a3340; border:1px solid #46525f; } #legend .go:focus-visible { outline:2px solid #519ced; }
+  .relay .key b { font-size:13px; } .ages div { display:flex; align-items:center; gap:6px; height:18px; font-size:12px; font-variant-numeric:tabular-nums; } .ages b { width:38px; flex:none; font-weight:400; } .ages p { position:relative; flex:1; height:9px; margin:0 !important; background:#232a34; border-radius:2px; } .ages .note p { background:none; height:auto; } .ages i { position:absolute; inset:0 auto 0 0; background:#38a899; border-radius:0 3px 3px 0; } .ages s { position:absolute; top:-2px; bottom:-2px; width:2px; background:#fff; } .ages em { width:38px; flex:none; text-align:right; font-style:normal; } .ages u { width:52px; flex:none; text-align:right; text-decoration:none; color:var(--dim); font-size:11px; }
   #pin .phase { margin-top:14px; padding-top:9px; border-top:1px solid var(--line); color:var(--ink); font-size:13px; } #pin .phase span { float:right; color:var(--dim); font-weight:400; } #pin .phase ~ .pick { margin-top:3px; }
   #pin details { margin-top:6px; font-size:12px; } #pin summary { cursor:pointer; color:var(--dim); } #pin table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; } #pin th { color:var(--dim); font-weight:400; } #pin td, #pin th { text-align:right; padding:1px 2px; white-space:nowrap; } #pin td:first-child, #pin td:last-child, #pin th:last-child { text-align:left; }
   #pin .go { all:unset; cursor:pointer; display:block; margin:8px 0 2px; padding:5px 10px; text-align:center; border-radius:6px; background:#2a3340; border:1px solid #46525f; }
@@ -135,7 +137,7 @@
 <div id="map"></div>
 <div id="title" class="panel"><h1>台湾 Civ 地图</h1><p id="stat"></p></div>
 <div id="layers" class="panel" role="group" aria-label="图层">
-  <button data-layer="election">选举</button><button data-layer="ref">公投</button><button data-layer="turnout">投票率</button><button data-layer="income">所得</button><button data-layer="pop">人口</button><button data-layer="terrain">地形</button>
+  <button data-layer="election">选举</button><button data-layer="ref">公投</button><button data-layer="turnout">投票率</button><button data-layer="age">年龄</button><button data-layer="income">所得</button><button data-layer="pop">人口</button><button data-layer="terrain">地形</button>
 </div>
 <div id="legend" class="panel"></div>
 <div id="left">
@@ -156,6 +158,7 @@ import * as maplibregl from './vendor/maplibre-gl.mjs';
 const TERRAIN = { plain:['平原','#a3c665'], hill:['丘陵','#6a9f4e'], mountain:['山地','#456f4c'] };
 // 单一色相，暗底上由暗到亮
 const BLUE = ['#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'];
+const TEAL = ['#0b4a47','#0f6660','#15857b','#38a899','#7dcabd','#cdeee8'];
 const PINK = ['#7a1f52','#a02b6c','#c93f8a','#e274ab','#f0a5cb','#fad5e7'];
 // 公投的同意、不同意：避开政党色，免得误认成哪一党
 const YES = '#c2930f', NO = '#8f6ae0';
@@ -209,21 +212,21 @@ const load = async name => {
   return res.json();
 };
 try {
-  start(...await Promise.all(['hexes', 'elections', 'districts', 'events', 'landmarks', 'history', 'ballots'].map(load)));
+  start(...await Promise.all(['hexes', 'elections', 'districts', 'events', 'landmarks', 'history', 'ballots', 'ages'].map(load)));
   $('msg').remove();
 } catch (e) {
   console.error(e);
   $('msg').textContent = '资料载入失败：' + e.message;
 }
 
-function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }, past, ballots) {
+function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }, past, ballots, ages) {
   // 历届选举：最近两场有格子资料，其余到乡镇市区
   const KIND = { president: '总统', mayor: '县市长', legislator: '立委' };
   const elections = Object.fromEntries(Object.entries({ ...past, ...recent }).map(([k, e]) =>
     [k, { ...e, key: k, kind: k.slice(0, -4), year: +k.slice(-4), coarse: !e.hexes, notes: e.notes || {} }]).sort((a, b) => a[1].date < b[1].date ? -1 : 1));
   const series = kind => Object.values(elections).filter(e => e.kind === kind);
   // ---------- 状态 ----------
-  const LAYERS = ['election', 'ref', 'turnout', 'income', 'pop', 'terrain'];
+  const LAYERS = ['election', 'ref', 'turnout', 'age', 'income', 'pop', 'terrain'];
   const state = {
     layer: LAYERS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'election',
     unit: 'town',              // town 乡镇市区 | county 县市 | hex 格子
@@ -231,12 +234,13 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     type: null, thread: null,        // 事件类型 | 人物支线
     ref: 'ref2018-14', residual: false,   // 哪一案公投；是否只看和政党票的落差
     poll: 'president2024', swing: false, pollBase: null,   // 投票率看哪一场；是否看增减、和哪一场比
+    age: 'young', ageAt: 'mayor2026',     // 看年轻人还是老年人、哪一次选举时的人口
     trend: null, base: null,         // 看哪个党的得票率增减、和哪一场比
     kinds: new Set(kinds.map(k => k.id))   // 显示哪几类地图标志
   };
   // 地形按区平均没有意义，一律看格子
   const unit = () => state.layer === 'terrain' ? 'hex'
-    : ['ref', 'turnout'].includes(state.layer) && state.unit === 'hex' ? 'town'
+    : ['ref', 'turnout', 'age'].includes(state.layer) && state.unit === 'hex' ? 'town'
     : state.layer === 'election' && state.unit === 'hex' && (elections[state.election].coarse || state.trend) ? 'town' : state.unit;
 
   // ---------- 三种单位统一成同一种记录：{id, county, town, pop, area, income, votes} ----------
@@ -258,6 +262,20 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         .sort((a, b) => b[1] - a[1]);
     }
   }
+  // 年龄：每次大选时各年龄段的人数，县市和全台由乡镇加总
+  const allAges = {};
+  for (const [k, list] of Object.entries(ages.people)) {
+    allAges[k] = ages.bands.map(() => 0);
+    list.forEach((v, i) => {
+      const t = towns.get(ages.towns[i]), c = counties.get(t.county);
+      (t.ages ||= {})[k] = v;
+      for (const sum of [(c.ages ||= {})[k] ||= ages.bands.map(() => 0), allAges[k]]) v.forEach((n, j) => { sum[j] += n; });
+    });
+  }
+  const people = (v, from, to = 200) => v.reduce((a, n, i) => a + (ages.bands[i] >= from && ages.bands[i] < to ? n : 0), 0);
+  // 年轻人算占 20 岁以上的比例，和民调的年龄层一致；老年人用通用的占总人口比例
+  const AGE = { young: ['20–39 岁', '占 20 岁以上的人', v => people(v, 20, 40) / people(v, 20)], old: ['65 岁以上', '占总人口', v => people(v, 65) / people(v, 0)] };
+  const ageOf = (r, k = state.age) => AGE[k][2](r ? areaOf(r).ages[state.ageAt] : allAges[state.ageAt]);
   // 公投与投票率：县市由乡镇加总
   const cases = Object.fromEntries(ballots.cases.map(c => [c.key, { ...c, year: +c.date.slice(0, 4) }]));
   const national = { ref: {}, poll: {} };
@@ -355,6 +373,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
   const incT = v => (v - scales[unit()].lo) / (scales[unit()].hi - scales[unit()].lo);
   // 投票率每场高低差很多，色阶用该场各区的范围（截掉两端 2%）
   const pollRange = () => { const v = records(unit()).map(r => pollOf(r, state.poll)).filter(v => v != null).sort((a, b) => a - b); return [quantile(v, 0.02), quantile(v, 0.98)]; };
+  const ageRange = () => { const v = records(unit()).map(r => ageOf(r)).sort((a, b) => a - b); return [quantile(v, 0.02), quantile(v, 0.98)]; };
   let range = [0, 1];
   const popT = r => Math.log10(Math.max(1, r.pop / r.area)) / Math.log10(scales[unit()].dmax);
   const fill = {
@@ -370,6 +389,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
       if (state.swing) { const c = pollDiff(r); return c ? shade(c.d < 0 ? '#e0702b' : '#c93f8a', Math.abs(c.d), 0.15, 0) : NODATA; }
       const v = pollOf(r, state.poll); return v == null ? NODATA : ramp(PINK, (v - range[0]) / (range[1] - range[0]));
     },
+    age: r => ramp(TEAL, (ageOf(r) - range[0]) / (range[1] - range[0])),
     income: r => r.income == null ? NODATA : ramp(ORANGE, incT(r.income)),
     pop: r => r.pop == null ? NODATA : ramp(BLUE, popT(r)),
     terrain: h => h.terrain ? rgb(TERRAIN[h.terrain][1]) : NODATA
@@ -664,6 +684,19 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
       return [lines('thread-back-' + t.id, legs, [0, 0, 0], 7), lines('thread-' + t.id, legs, rgb(PARTY[t.party][1]), 4)];
     });
   }
+  // 接力图：每次 20 多岁的人最支持谁，和 60 岁以上差多少。黄线是同一股情绪，圆点颜色是接住它的人
+  function relay() {
+    const { stops, text, note } = history.relay, w = 258, H = 176, T = 20, B = 46, x = i => 22 + i * (w - 44) / (stops.length - 1), y = v => T + (1 - v / 85) * (H - T - B);
+    return `<div class="chart relay"><div class="key"><b>${esc(text)}</b></div><div class="key"><span><i style="background:#ffc53d"></i>20 多岁的支持度</span><span><i style="border:1.5px solid #aeb6c2;box-sizing:border-box"></i>60 岁以上</span></div>
+      <svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="group" aria-label="${esc(text)}"><path d="M4 ${y(0)}H${w - 4}" class="grid"/>
+      ${stops.map((p, i) => `<path d="M${x(i)} ${y(p.young)}V${y(p.old)}" stroke="${PARTY[p.party][1]}" stroke-width="5" opacity=".4"/>`).join('')}
+      <path d="M${stops.map((p, i) => `${x(i)} ${y(p.young)}`).join('L')}" fill="none" stroke="#ffc53d" stroke-width="3" stroke-linejoin="round"/>
+      ${stops.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.old)}" r="3.5" fill="#171b22" stroke="#aeb6c2" stroke-width="1.5"/><circle cx="${x(i)}" cy="${y(p.young)}" r="6" fill="${PARTY[p.party][1]}" stroke="#171b22" stroke-width="2"/>
+        <text class="end" x="${x(i)}" y="${y(p.young) - 10}" text-anchor="middle">${p.young}</text><text x="${x(i) + 7}" y="${y(p.old) + 4}">${p.old}</text>
+        <text class="end" x="${x(i)}" y="${H - 31}" text-anchor="middle">${esc(p.who)}</text><text x="${x(i)}" y="${H - 18}" text-anchor="middle">${esc(p.place)}</text><text x="${x(i)}" y="${H - 5}" text-anchor="middle">${p.date.slice(0, 4)}</text>
+        <rect x="${x(i) - 21}" y="0" width="42" height="${H}" tabindex="0" role="button" data-event="${p.event}" data-say="${esc(`${p.date} ${p.who}（${p.place}）|20 多岁 ${p.young}%|60 岁以上 ${p.old}%|相差 ${p.young - p.old} 点`)}" aria-label="${esc(`${p.date} ${p.who}，20 多岁 ${p.young}%，60 岁以上 ${p.old}%`)}"/>`).join('')}</svg></div>
+      <button class="go" data-youth>在地图上看年轻人在哪里</button><details><summary>数字怎么来的</summary><p class="note">${esc(note)}</p><p class="note">${stops.map(p => `<a href="${p.source.url}" target="_blank" rel="noopener">${p.date} ${esc(p.source.name)}</a>`).join('　')}</p></details><h4>三人各自的脉络</h4>`;
+  }
   // 一个政党的支线：三种选举的全台得票率走势，加上分阶段的大事
   const LINE = { president: '#0aac23', mayor: '#d9dde3', legislator: '#a06be8' };
   function partyCard(t, list, item) {
@@ -694,7 +727,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
       const item = e => `<li><button data-event="${e.id}"><span>${e.year}</span><span class="who">${esc(e.title)}${on.filter(t => t.id in e.roles).map(t =>
           `<small><i style="background:${PARTY[t.party][1]}"></i>${on.length > 1 ? esc(t.name) + '：' : ''}${esc(e.roles[t.id])}</small>`).join('')}</span></button></li>`;
       if (solo.phases) card(partyCard(solo, list, item));
-      else card(`<h3>${on.length > 1 ? '三股热潮怎么接上' : esc(on[0].name)}</h3>
+      else card(`<h3>${on.length > 1 ? '三股热潮怎么接上' : esc(on[0].name)}</h3>${on.length > 1 ? relay() : ''}
         <div class="lanes">${shared.map(e => `<u style="left:calc(58px + (100% - 66px) * ${x(e.at) / 100})"></u>`).join('')}
         ${on.map(t => `<div><b style="color:${PARTY[t.party][1]}">${esc(t.name)}</b><p>${stopsOf(t).map(e =>
           `<button data-event="${e.id}" title="${e.year} ${esc(e.title)}" aria-label="${e.year} ${esc(e.title)}" style="left:${x(e.at)}%;background:${PARTY[t.party][1]}"></button>`).join('')}</p></div>`).join('')}
@@ -703,6 +736,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         <ul class="pick">${list.map(item).join('')}</ul>`);
       bindEvents($('pin'), true);
       bindChart($('pin'));
+      $('pin').querySelector('[data-youth]')?.addEventListener('click', () => { state.layer = 'age'; state.age = 'young'; update(); });
       map.fitBounds(boundsOf(list.map(station)), roomy({ maxZoom: 9 }));
     } else card(null);
     drawEvents();
@@ -879,6 +913,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         rows.push([c ? esc(pollBy[state.poll].name) : '投票率', pc(pollOf(r, state.poll))]);
         if (c) rows.push(['增减', pts(c.d)]);
       }
+      if (state.layer === 'age') for (const k of ['young', 'old']) rows.push([AGE[k][0], pc(ageOf(r, k))]);
       if (state.layer === 'income') rows.push(['所得中位数', fmt(r.income, ' 千元')]);
       if (state.layer === 'pop') rows.push(['人口', fmt(r.pop, ' 人')], ['密度', fmt(r.pop / r.area, ' 人/km²')]);
       if (state.layer === 'terrain') rows.push(['地形', r.terrain ? TERRAIN[r.terrain][0] : '无资料'], ['海拔', fmt(r.elev, ' m')]);
@@ -1004,13 +1039,14 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
   }
 
   function bindChart(box) {
-    box.querySelectorAll('[data-pick]').forEach(b => {
-      const pick = () => { $('tip').style.display = 'none'; if (b.dataset.into) { state.poll = b.dataset.pick; } else { state.election = b.dataset.pick; state.layer = 'election'; } update(); };
-      b.onclick = pick;
+    box.querySelectorAll('[data-pick], rect[data-say]').forEach(b => {
+      const pick = () => { $('tip').style.display = 'none'; if (b.dataset.event) return b.dispatchEvent(new Event('click')); if (!b.dataset.pick) return; if (b.dataset.into) { state.poll = b.dataset.pick; } else { state.election = b.dataset.pick; state.layer = 'election'; } update(); };
+      if (b.dataset.event) b.addEventListener('click', () => { $('tip').style.display = 'none'; });
+      else b.onclick = pick;
       b.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
       b.onmousemove = e => {
         const [name, ...say] = b.dataset.say.split('|'), tip = $('tip');
-        tip.innerHTML = `<h3>${esc(name)}</h3>${say.map(v => `<div>${esc(v)}</div>`).join('')}<div class="note">点一下切换到这一届</div>`;
+        tip.innerHTML = `<h3>${esc(name)}</h3>${say.map(v => `<div>${esc(v)}</div>`).join('')}${b.dataset.event ? '<div class="note">点一下看这件事</div>' : b.dataset.pick ? '<div class="note">点一下切换到这一届</div>' : ''}`;
         tip.style.display = 'block';
         tip.style.left = Math.max(4, Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8)) + 'px';
         tip.style.top = Math.max(4, Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8)) + 'px';
@@ -1027,6 +1063,56 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
       + `<details><summary>全部 ${Object.keys(elections).length} 场的数字</summary><table><tr><th></th><th>民进党</th><th>国民党</th><th>最高票</th></tr>${rows}</table></details>`;
   }
 
+  // 各年龄段占 20 岁以上的比例，本区和全台并排；出生年份按当时的年龄推
+  function ageBlock(r) {
+    const v = areaOf(r).ages[state.ageAt], all = allAges[state.ageAt], year = +ages.months[state.ageAt].slice(0, 4), pc = x => (x * 100).toFixed(1) + '%';
+    const steps = [20, 30, 40, 50, 60, 70].map(a => { const to = a === 70 ? 200 : a + 10; return { a, to, me: people(v, a, to) / people(v, 20), tw: people(all, a, to) / people(all, 20) }; });
+    const top = Math.max(...steps.flatMap(b => [b.me, b.tw])), d = ageOf(r) - ageOf(null);
+    return `<h4>${year} 年的年龄结构</h4><div class="v"><span class="big">${pc(ageOf(r))}</span><span>${AGE[state.age][0]}，${Math.abs(d) < .0005 ? '和全台一样' : `${d > 0 ? '高' : '低'}于全台 ${Math.abs(d * 100).toFixed(1)} 点`}</span></div>
+      <div class="ages"><div class="note"><b>岁</b><p>▍全台　占 20 岁以上的比例</p><u>出生年</u></div>${steps.map(b => `<div><b>${b.a === 70 ? '70+' : `${b.a}–${b.a + 9}`}</b><p><i style="width:${b.me / top * 100}%"></i><s style="left:${b.tw / top * 100}%"></s></p><em>${pc(b.me)}</em><u>${b.a === 70 ? `≤${year - 70}` : `${year - b.a - 9}–${String(year - b.a).slice(2)}`}</u></div>`).join('')}</div>`;
+  }
+  // 把乡镇按年轻人比例由低到高排，切成票数相等的五组，看各党在每组的得票率
+  function ageVote() {
+    const key = state.ageAt, e = elections[key], list = [...towns.values()].filter(t => t.votes[key]).map(t => {
+      const by = {}; let all = 0;
+      for (const [i, n] of t.votes[key]) { by[e.candidates[i].party] = (by[e.candidates[i].party] || 0) + n; all += n; }
+      return { y: ageOf(t, 'young'), by, all };
+    }).sort((a, b) => a.y - b.y);
+    const total = list.reduce((a, t) => a + t.all, 0), groups = Array.from({ length: 5 }, () => ({ all: 0, by: {} }));
+    let run = 0;
+    for (const t of list) {
+      run += t.all;
+      const g = groups[Math.min(4, Math.floor(run / total * 5))];
+      g.all += t.all;
+      for (const [p, n] of Object.entries(t.by)) g.by[p] = (g.by[p] || 0) + n;
+    }
+    // 相关系数：年轻人比例和该党得票率，每个乡镇算一个点
+    const corr = p => {
+      const x = list.map(t => t.y), z = list.map(t => (t.by[p] || 0) / t.all), mean = v => v.reduce((a, b) => a + b) / v.length, mx = mean(x), mz = mean(z);
+      const dot = (a, ma, b, mb) => a.reduce((sum, v, i) => sum + (v - ma) * (b[i] - mb), 0);
+      return dot(x, mx, z, mz) / Math.sqrt(dot(x, mx, x, mx) * dot(z, mz, z, mz));
+    };
+    const parties = ['民主進步黨', '中國國民黨', ...(e.kind === 'president' && e.year >= 2024 ? ['台灣民眾黨'] : [])];
+    return parties.map(p => ({ p, name: PARTY[p][0], color: PARTY[p][1], v: groups.map(g => (g.by[p] || 0) / g.all), r: corr(p) }));
+  }
+  function ageLegend(units, u) {
+    const pc = x => (x * 100).toFixed(1) + '%', lines = ageVote(), w = 190, H = 96, L = 4, R = 32, T = 8, B = 16, x = i => L + i / 4 * (w - L - R), y = v => T + (1 - v / .65) * (H - T - B);
+    const best = lines.reduce((a, b) => Math.abs(b.r) > Math.abs(a.r) ? b : a), ends5 = lines.map(l => ({ l, y: y(l.v[4]) })).sort((a, b) => a.y - b.y);
+    ends5.forEach((q, i) => { if (i) q.y = Math.max(q.y, ends5[i - 1].y + 11); });
+    return units + `<div class="chips">${Object.keys(ages.people).map(k => `<button data-ageat="${k}" aria-pressed="${k === state.ageAt}" title="${esc(elections[k].name)}">${elections[k].year}</button>`).join('')}</div>
+        <select class="phone" data-choose="ageAt" aria-label="年份">${Object.keys(ages.people).reverse().map(k => `<option value="${k}" ${k === state.ageAt ? 'selected' : ''}>${elections[k].year} 年</option>`).join('')}</select>`
+      + seg('age', Object.entries(AGE).map(([k, a]) => [k, a[0]]), state.age)
+      + `<div class="line"><span>全台</span><b>${pc(ageOf(null))}</b></div>` + bar(TEAL) + ends((u === 'county' ? '' : '≤') + pc(range[0]), (u === 'county' ? '' : '≥') + pc(range[1]))
+      + `<div class="note opt">${AGE[state.age][1]}，${ages.months[state.ageAt].replace('-', ' 年 ')} 月户籍人口</div>
+      <div class="chart opt"><div class="key"><b>越年轻的区，投给谁？</b></div><div class="key">${lines.map(l => `<span><i style="background:${l.color}"></i>${l.name}</span>`).join('')}<span class="note">${esc(elections[state.ageAt].name)}</span></div>
+      <svg viewBox="0 0 ${w} ${H}" width="${w}" height="${H}" role="img" aria-label="${esc(lines.map(l => `${l.name}从${pc(l.v[0])}到${pc(l.v[4])}`).join('，'))}"><path d="M${L} ${y(.5)}H${w - R}" class="grid" stroke-dasharray="2 3"/><path d="M${L} ${y(0)}H${w - R}" class="grid"/><text x="${L}" y="${y(.5) - 2}">50%</text>
+      ${lines.map(l => `<path d="M${l.v.map((v, i) => `${x(i)} ${y(v).toFixed(1)}`).join('L')}" fill="none" stroke="${l.color}" stroke-width="2"/>${l.v.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="${l.color}"/>`).join('')}`).join('')}
+      ${ends5.map(q => `<text class="end" x="${w - R + 6}" y="${q.y + 4}">${Math.round(q.l.v[4] * 100)}%</text>`).join('')}
+      <text x="${L}" y="${H - 3}">年轻人少</text><text x="${w - R}" y="${H - 3}" text-anchor="end">年轻人多</text>
+      ${[0, 1, 2, 3, 4].map(i => { const say = [`第 ${i + 1} 组（共 5 组，越后越年轻）`, ...lines.map(l => `${l.name} ${pc(l.v[i])}`)]; return `<rect x="${x(i) - 19}" y="0" width="38" height="${H}" tabindex="0" data-say="${esc(say.join('|'))}" aria-label="${esc(say.join('，'))}"/>`; }).join('')}</svg></div>
+      <div class="note opt">${Math.abs(best.r) >= .4 ? `${best.name}和年轻人比例的关系最明显（相关 ${best.r > 0 ? '+' : '−'}${Math.abs(best.r).toFixed(2)}）` : '各党都和年轻人比例关系不大'}。这是比较各区，不是每个年轻人怎么投</div>
+      <button class="go opt" data-relay>年轻人每次投向谁 →</button>`;
+  }
   function economy(r) {
     if (r.income == null) return '<h4>经济</h4>无资料';
     const all = districts.income_all, diff = Math.round((r.income / all - 1) * 100);
@@ -1057,7 +1143,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     card(r && `<h3>${esc(nameOf(r))}${r.h3 ? ' <span class="note">单格</span>' : ''}</h3>`
       + (r.city ? `<div class="city">★ 城市：${esc(r.city)}</div>` : '')
       + `<div class="note">${fmt(r.pop)} 人 · ${fmt(r.area, ' km²', 1)}${r.terrain ? ` · ${TERRAIN[r.terrain][0]} · 海拔 ${fmt(r.elev, ' m')} · 坡度 ${fmt(r.slope, '°', 1)}` : ''}</div>`
-      + ({ election: () => votes(r) + economy(r), ref: () => refBlock(r) + votes(r), turnout: () => pollBlock(r) + votes(r) }[state.layer] || (() => economy(r) + votes(r)))());
+      + ({ election: () => votes(r) + economy(r), ref: () => refBlock(r) + votes(r), turnout: () => pollBlock(r) + votes(r), age: () => ageBlock(r) + votes(r) }[state.layer] || (() => economy(r) + votes(r)))());
     bindChart($('pin'));
     drawEvents();
     render();
@@ -1174,12 +1260,13 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
 
   function legend() {
     const u = unit(), unitName = { town: '个乡镇市区', county: '个县市', hex: '格' }[u];
-    const units = state.layer === 'terrain' ? '' : ['ref', 'turnout'].includes(state.layer) ? seg('unit', UNITS.slice(0, 2), u) : seg('unit', UNITS, state.unit);
+    const units = state.layer === 'terrain' ? '' : ['ref', 'turnout', 'age'].includes(state.layer) ? seg('unit', UNITS.slice(0, 2), u) : seg('unit', UNITS, state.unit);
     if (state.layer === 'election') {
       return electionLegend(units, u, unitName);
     }
     if (state.layer === 'ref') return refLegend(units, u, unitName);
     if (state.layer === 'turnout') return pollLegend(units, u, unitName);
+    if (state.layer === 'age') return ageLegend(units, u);
     if (state.layer === 'income') {
       const { inc, lo, hi } = scales[u];
       return units + '<h2>每户申报所得中位数（千元）</h2>' + bar(ORANGE) + ends((u === 'county' ? '' : '≤') + fmt(lo), (u === 'county' ? '' : '≥') + fmt(hi))
@@ -1206,6 +1293,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     window.history.replaceState(null, '', '#' + state.layer);
     cache = new Map();
     if (state.layer === 'turnout') range = pollRange();
+    if (state.layer === 'age') range = ageRange();
     document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === state.layer));
     $('legend').innerHTML = legend() + `<div class="kinds"><span class="note">地图标志（放大后出现在格子里）</span>${kinds.map(k =>
       `<button data-kind="${k.id}" aria-pressed="${state.kinds.has(k.id)}" title="${esc(k.name)}" aria-label="${esc(k.name)}"><img src="${artUrl(k.art)}" alt=""><span>${esc(k.name)}</span></button>`).join('')}</div>`;
@@ -1231,6 +1319,9 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     document.querySelectorAll('#legend [data-poll]').forEach(b => b.onclick = () => { state.poll = b.dataset.poll; update(); });
     document.querySelectorAll('#legend [data-poll-kind]').forEach(b => b.onclick = () => { state.poll = pollSeries(b.dataset.pollKind).at(-1).key; update(); });
     document.querySelectorAll('#legend [data-trend]').forEach(b => b.onclick = () => { state.trend = b.dataset.trend || null; update(); });
+    document.querySelectorAll('#legend [data-age]').forEach(b => b.onclick = () => { state.age = b.dataset.age; update(); });
+    document.querySelectorAll('#legend [data-ageat]').forEach(b => b.onclick = () => { state.ageAt = b.dataset.ageat; update(); });
+    document.querySelectorAll('#legend [data-relay]').forEach(b => b.onclick = () => { state.thread = null; openThread('all'); });
     document.querySelectorAll('#legend [data-choose]').forEach(b => b.onchange = () => { state[b.dataset.choose] = b.value; update(); });
     bindChart($('legend'));
     if (state.pin) select(state.pin); else render();

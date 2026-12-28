@@ -171,6 +171,15 @@ for i, t in enumerate(bal["towns"]):
     seq = [(k, size(k, i)) for k in order if size(k, i)]
     jump += [(k, t) for (_, a), (k, b), (_, c) in zip(seq, seq[1:], seq[2:]) if b > 3000 and t[:3] not in ("金門縣", "連江縣") and not 0.8 < b / (a * c) ** 0.5 < 1.25]
 check("各乡镇选举人数逐届连续", not jump, f"不符 {jump[:6]}")
+# 年龄：乡镇加总等于官方各里总人口合计，且和投票率资料的选举人数相近（差别是投票资格要住满一定时间）
+age = json.loads((ROOT / "web/data/ages.json").read_text(encoding="utf-8"))
+month = {k: f"{int(m[:4]) - 1911}{m[5:]}" for k, m in age["months"].items()}
+bad = [k for k, rows in age["people"].items() if sum(map(sum, rows)) != int(pd.read_csv(ROOT / f"raw/D8_age/{month[k]}.csv")["people_total"].sum())]
+check("年龄层加总与官方总人口一致", not bad and age["towns"] == sorted(age["towns"]) and set(age["towns"]) == set(bal["towns"]), f"{len(age['people'])} 次；不符 {bad}")
+adults = {k: dict(zip(age["towns"], (sum(r[1:]) for r in rows))) for k, rows in age["people"].items()}
+off = [(k, t, round(size(k, i) / adults[k][t], 3)) for k in adults for i, t in enumerate(bal["towns"]) if size(k, i) and not 0.9 < size(k, i) / adults[k][t] < 1.03]
+check("20 岁以上人口与选举人数相近", not off, f"不符 {off[:6]}")
+check("接力图的数字合理，连到的事件存在", all(0 < s["old"] < s["young"] < 100 and s["event"] in {e["id"] for e in ev["events"]} for s in ev["relay"]["stops"]), f"{len(ev['relay']['stops'])} 站")
 check("事件连到的公投存在", all(e["ref"] in bal["votes"] for e in ev["events"] if "ref" in e), f"{sum(1 for e in ev['events'] if 'ref' in e)} 件")
 
 lm = json.loads((ROOT / "web/data/landmarks.json").read_text(encoding="utf-8"))["landmarks"]

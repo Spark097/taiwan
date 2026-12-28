@@ -67,6 +67,9 @@ TILES = [(21, 120), (21, 121), (22, 120), (22, 121), (23, 119), (23, 120), (23, 
          (24, 119), (24, 120), (24, 121), (24, 122), (25, 119), (25, 121), (25, 122), (26, 119), (26, 120)]
 
 
+AGE_MONTHS = ("10711", "10812", "11111", "11212", "11511")   # 2018 县市长、2020 总统、2022 县市长、2024 总统、2026 县市长
+
+
 def get(url, tries=4, ok=lambda b: True):
     for i in range(tries):
         try:
@@ -113,6 +116,29 @@ def fetch_population(ym):
         w.writeheader()
         w.writerows(rows)
     return {"name": "村里戶數、單一年齡人口", "version": f"民國 {ym[:3]} 年 {ym[3:]} 月", "url": "https://data.gov.tw/dataset/77132"}
+
+
+def fetch_ages():
+    """五次大选前一个月底（或当月）的年龄结构：各里单一年龄人口，男女相加，存成每次一个 CSV。官方接口最早到 2018 年。"""
+    ages = [f"{a:03d}" for a in range(100)] + ["100up"]
+
+    def one(ym):
+        path = RAW / "D8_age" / f"{ym}.csv"
+        if path.exists():   # 过去月份的资料不会再变
+            return
+        page = lambda p: json.loads(get(POP.format(ym=ym, page=p), ok=lambda b: b'"responseData"' in b))
+        first = page(1)
+        rows = [r for d in [first, *map(page, range(2, int(first["totalPage"]) + 1))] for r in d["responseData"]]
+        if len(rows) != int(first["totalDataSize"]):
+            sys.exit(f"{ym} 年龄数据不完整：{len(rows)} / {first['totalDataSize']}")
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["site_id", "village", "people_total", *ages])
+            for r in rows:
+                w.writerow([r["site_id"], r["village"], r["people_total"], *(int(r[f"people_age_{a}_m"]) + int(r[f"people_age_{a}_f"]) for a in ages)])
+    with ThreadPoolExecutor(3) as ex:
+        list(ex.map(one, AGE_MONTHS))
+    return {"name": "村里戶數、單一年齡人口（各次选举前）", "version": "、".join(f"{int(m[:3]) + 1911}-{m[3:]}" for m in AGE_MONTHS), "url": "https://data.gov.tw/dataset/77132"}
 
 
 def fetch_income(year):
@@ -316,10 +342,10 @@ def main():
     a.add_argument("--pop", default="11009", help="人口统计年月（民国 yyymm）")
     a.add_argument("--income", default="110", help="所得年度（民国）")
     a = a.parse_args()
-    for d in ("D1_village_boundary", "D2_dem100", "D2b_glo30", "D3_population", "D4_income", "D5_land", "D6_election", "D7_referendum"):
+    for d in ("D1_village_boundary", "D2_dem100", "D2b_glo30", "D3_population", "D4_income", "D5_land", "D6_election", "D7_referendum", "D8_age"):
         (RAW / d).mkdir(parents=True, exist_ok=True)
     jobs = {"D1": fetch_boundary, "D2b": fetch_glo30, "D3": lambda: fetch_population(a.pop),
-            "D4": lambda: fetch_income(a.income), "D6": fetch_elections, "D7": fetch_ballots, "history": fetch_history, "land": fetch_land}
+            "D4": lambda: fetch_income(a.income), "D6": fetch_elections, "D7": fetch_ballots, "D8": fetch_ages, "history": fetch_history, "land": fetch_land}
     with ThreadPoolExecutor(len(jobs)) as ex:
         s = {k: f.result() for k, f in {k: ex.submit(job) for k, job in jobs.items()}.items()}
     del s["land"], s["history"]

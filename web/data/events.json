@@ -2602,5 +2602,89 @@
    ]
   }
  ],
- "threads_note": "三人的共同点：都靠群众热潮冲上来，再改变下一轮的格局。2018 年柯、韩同一天胜选；2024 年三人在立法院交会。这个串法是本站的整理，不是学界定论。"
+ "threads_note": "三人的共同点：都靠群众热潮冲上来，再改变下一轮的格局。2018 年柯、韩同一天胜选；2024 年三人在立法院交会。这个串法是本站的整理，不是学界定论。",
+ "relay": {
+  "text": "同一种情绪，接住的人一直在换",
+  "note": "数字是 TVBS 选前民调，取自媒体报道摘要，没有核对原始报告；每个年龄层只有一两百人，误差约 ±7 到 10 点。挑的是当时最受 20 多岁选民支持的人，所以线高不奇怪，要看的是颜色在换。各场的地区和对手数不同。",
+  "stops": [
+   {
+    "who": "柯文哲",
+    "place": "台北",
+    "date": "2014-09",
+    "party": "台灣民眾黨",
+    "young": 62,
+    "old": 27,
+    "event": "2014b",
+    "source": {
+     "name": "TVBS 民调 2014",
+     "url": "https://cc.tvbs.com.tw/portal/file/poll_center/2017/20170602/20140919190200499.pdf"
+    }
+   },
+   {
+    "who": "柯文哲",
+    "place": "台北",
+    "date": "2018-11",
+    "party": "台灣民眾黨",
+    "young": 80,
+    "old": 13,
+    "event": "2018b",
+    "source": {
+     "name": "TVBS 新闻",
+     "url": "https://news.tvbs.com.tw/politics/1028258"
+    }
+   },
+   {
+    "who": "韩国瑜",
+    "place": "高雄",
+    "date": "2018-11",
+    "party": "中國國民黨",
+    "young": 64,
+    "old": 34,
+    "event": "2018a",
+    "source": {
+     "name": "ETtoday",
+     "url": "https://www.ettoday.net/news/20181107/1300367.htm"
+    }
+   },
+   {
+    "who": "蔡英文",
+    "place": "全台",
+    "date": "2019-09",
+    "party": "民主進步黨",
+    "young": 75,
+    "old": 44,
+    "event": "2020a",
+    "source": {
+     "name": "风传媒",
+     "url": "https://www.storm.mg/article/1776292"
+    }
+   },
+   {
+    "who": "柯文哲",
+    "place": "全台",
+    "date": "2023-08",
+    "party": "台灣民眾黨",
+    "young": 54,
+    "old": 7,
+    "event": "2024a",
+    "source": {
+     "name": "新头壳",
+     "url": "https://newtalk.tw/news/view/2023-08-25/885660"
+    }
+   },
+   {
+    "who": "沈伯洋",
+    "place": "台北",
+    "date": "2026-11",
+    "party": "民主進步黨",
+    "young": 54,
+    "old": 40,
+    "event": "2026b",
+    "source": {
+     "name": "新头壳",
+     "url": "https://newtalk.tw/news/view/2026-11-16/1071459"
+    }
+   }
+  ]
+ }
 }
