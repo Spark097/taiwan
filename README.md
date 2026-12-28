@@ -66,6 +66,10 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 内容主要依据中文维基百科，适合导览，不适合当学术引用。
 
+## 地图标志
+
+`web/data/landmarks.json` 是人工整理的 80 个标志，分七类，图例底部可以逐类开关。`tier` 决定缩放到多大才出现（1 最先）。坐标主要取自中文维基百科，标 `approx` 的是大致位置；`verify.py` 会检查是否落在写明的乡镇。
+
 ## 选举图层
 
 - 村里得票按面积分摊到格子（`pipeline/08_election.py`），输出 `web/data/elections.json`。每位候选人的格子加总都与中选会县市合计核对过

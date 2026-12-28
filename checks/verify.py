@@ -118,5 +118,12 @@ days = [e["at"] for e in ev["events"]]
 check("每件事都查得到当时的时代和执政者", all(x == sorted(x) and x[0] <= min(days) for x in starts)
       and all(len(a) == 10 and int(a[:4]) == e["year"] for a, e in zip(days, ev["events"])), f"{len(ev['rulers'])} 任")
 
+lm = json.loads((ROOT / "web/data/landmarks.json").read_text(encoding="utf-8"))["landmarks"]
+def gap(p):   # 离写明的乡镇多远（公尺）；港口、海上景点容许 1.5 公里
+    q = gpd.GeoSeries([Point(p["lng"], p["lat"])], crs=4326).to_crs(3826)[0]
+    return area[p["town"]].distance(q).min() if p["town"] in area else 1e9
+off = [f"{p['name']} {gap(p):.0f} m" for p in lm if gap(p) > (1500 if p["kind"] in ("port", "nature", "power") else 100)]
+check("地图标志都落在写明的乡镇", not off, f"{len(lm)} 个；不符 {off}")
+
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))

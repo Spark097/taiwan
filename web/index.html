@@ -56,6 +56,19 @@
   .touring #reign { max-width:calc(100vw - 340px); }
   #reign .when { color:var(--dim); font-size:12px; } #reign b { font-size:15px; }
   #reign .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; } #reign .note { color:var(--dim); font-size:12px; }
+  #legend .kinds { display:flex; flex-wrap:wrap; gap:3px; margin-top:8px; padding-top:7px; border-top:1px solid var(--line); }
+  #legend .kinds > span { flex-basis:100%; }
+  #legend .kinds button { all:unset; cursor:pointer; box-sizing:border-box; width:calc(50% - 2px); padding:0 5px; height:25px; line-height:25px; white-space:nowrap; border-radius:6px; font-size:13px; opacity:.35; }
+  #legend .kinds button span { font-size:11px; margin-left:4px; }
+  #legend .kinds button[aria-pressed=true] { opacity:1; background:#2a3340; }
+  #reign .axis { position:relative; margin:8px 12px 2px 8px; min-width:min(430px, 100%); }
+  .axis i { position:absolute; font-style:normal; box-sizing:border-box; }
+  .axis .periods { position:relative; height:19px; } .axis .periods i { top:0; height:18px; line-height:18px; text-align:center; font-size:12px; overflow:hidden; color:var(--dim); background:#2a3340; border-right:2px solid #12161d; }
+  .axis .periods i.on { background:#ffc53d; color:#111; font-weight:600; }
+  .axis .rule { position:relative; height:5px; } .axis .rule i { top:0; height:5px; }
+  .axis .dots { position:relative; height:7px; } .axis .dots i { top:2px; width:2px; height:5px; margin-left:-1px; background:#8b96a5; }
+  .axis .years { position:relative; height:14px; font-size:10px; color:var(--dim); } .axis .years i { transform:translateX(-50%); }
+  .axis .here { position:absolute; top:-4px; height:36px; width:3px; margin-left:-2px; background:#fff; border-radius:2px; box-shadow:0 0 0 1.5px #000; transition:left .6s; }
   #tour .strip { display:flex; height:5px; margin:3px 8px 0; border-radius:3px; overflow:hidden; } #tour .strip i { flex:1; }
   #tour input { width:100%; margin:4px 0 0; accent-color:#ffc53d; }
   .touring #events, .touring #legend, .touring #layers { display:none; }
@@ -85,7 +98,7 @@
   #credit summary { cursor:pointer; } #credit a { color:inherit; }
   #msg { left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 18px; }
   @media (max-width:700px) {
-    #reign, .touring #reign { left:12px; top:56px; max-width:180px; padding:7px 10px; } #reign .note { display:none; } .touring #reign { max-width:none; right:12px; }
+    #reign, .touring #reign { left:12px; top:56px; max-width:180px; padding:7px 10px; } #reign .note { display:none; } #legend .kinds button { width:25px; text-align:center; padding:0; } #legend .kinds button span { display:none; } body:not(.touring) .axis .periods i { font-size:0; } body:not(.touring) #reign .years, body:not(.touring) #reign .dots { display:none; } body:not(.touring) #reign .here { height:28px; } .touring .axis .periods i { font-size:10px; } .touring #reign { max-width:none; right:12px; }
     #tour { left:12px; right:12px; bottom:12px; } .touring #left { bottom:86px; } .touring #credit { display:none; }
     #title p { display:none; } #title { padding:6px 10px; } #title h1 { font-size:14px; }
     #layers button { padding:7px 9px; }
@@ -168,20 +181,21 @@ const load = async name => {
   return res.json();
 };
 try {
-  start(...await Promise.all(['hexes', 'elections', 'districts', 'events'].map(load)));
+  start(...await Promise.all(['hexes', 'elections', 'districts', 'events', 'landmarks'].map(load)));
   $('msg').remove();
 } catch (e) {
   console.error(e);
   $('msg').textContent = '资料载入失败：' + e.message;
 }
 
-function start({ meta, hexes }, elections, districts, history) {
+function start({ meta, hexes }, elections, districts, history, { kinds, landmarks }) {
   // ---------- 状态 ----------
   const LAYERS = ['election', 'income', 'pop', 'terrain'];
   const state = {
     layer: LAYERS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'election',
     unit: 'town',              // town 乡镇市区 | county 县市 | hex 格子
-    election: 'mayor2026', pin: null, event: null, era: 'all', hover: null, tour: null
+    election: 'mayor2026', pin: null, event: null, era: 'all', hover: null, tour: null,
+    kinds: new Set(kinds.map(k => k.id))   // 显示哪几类地图标志
   };
   // 地形按区平均没有意义，一律看格子
   const unit = () => state.layer === 'terrain' ? 'hex' : state.unit;
@@ -268,7 +282,7 @@ function start({ meta, hexes }, elections, districts, history) {
   // 左右面板、底部时间轴会挡住地图，取景时让开
   const roomy = (extra = {}) => ({
     duration: 900, ...extra,
-    padding: innerWidth > 700 ? { left: 340, right: 260, top: 110, bottom: 100 } : { left: 30, right: 45, top: 180, bottom: innerHeight * 0.44 }
+    padding: innerWidth > 700 ? { left: 340, right: 260, top: 185, bottom: 100 } : { left: 30, right: 45, top: 210, bottom: innerHeight * 0.44 }
   });
 
   // ---------- 名称 ----------
@@ -313,13 +327,27 @@ function start({ meta, hexes }, elections, districts, history) {
   const asOf = (list, day) => list.filter(x => x.from <= day).at(-1);
   const rulerColor = x => x.party ? PARTY[x.party][1] : '#b58ad6';
   const rulingParty = x => x.party ? PARTY[x.party][0] : '日本总督府（没有政党执政）';
+  // 总时间轴：1895 年到今天按真实年数等比例排开
+  const yearOf = day => { const [y, m = 1, d = 1] = day.split('-').map(Number); return y + (m - 1) / 12 + (d - 1) / 365; };
+  const FIRST = 1895, NOW = yearOf(new Date().toISOString().slice(0, 10));
+  const along = day => Math.min(100, Math.max(0, (yearOf(day) - FIRST) / (NOW - FIRST) * 100));
+  const spans = (list, html) => list.map((x, i) => {
+    const a = along(x.from), b = list[i + 1] ? along(list[i + 1].from) : 100;
+    return html(x, `left:${a}%;width:${b - a}%`, b - a);
+  }).join('');
+  const axis = (day, p) => `<div class="axis"><div class="periods">${spans(history.periods, (x, box, w) =>
+      `<i style="${box}" class="${x === p ? 'on' : ''}" title="${esc(x.name)} ${esc(x.span)}">${w > 7 ? esc(x.short) : ''}</i>`)}</div>
+    <div class="rule">${spans(history.rulers, (x, box) => `<i style="${box};background:${rulerColor(x)}"></i>`)}</div>
+    <div class="dots">${history.events.map(v => `<i style="left:${along(v.at)}%"></i>`).join('')}</div>
+    <div class="years">${[1895, 1920, 1945, 1970, 2000].map(y => `<i style="left:${along(y + '-01-01')}%">${y}</i>`).join('')}<i style="left:100%">今</i></div>
+    <div class="here" style="left:${day === '9999' ? 100 : along(day)}%"></div></div>`;
   let reign = '';
   function drawReign() {
     const e = state.tour ? state.tour.list[state.tour.i] : state.event, day = e ? e.at : '9999';
     const p = asOf(history.periods, day), x = asOf(history.rulers, day);
     const html = `<div class="row"><span class="when">${e ? `${e.year} 年当时` : '现在'}</span><span><b>${esc(p.name)}</b> <span class="when">${esc(p.span)}</span></span>
       <span><span class="sw" style="background:${rulerColor(x)}"></span>执政 <b>${esc(rulingParty(x))}</b></span>
-      <span>${esc(x.role)} <b>${esc(x.name)}</b> <span class="when">${esc(x.span)}</span></span></div>${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}`;
+      <span>${esc(x.role)} <b>${esc(x.name)}</b> <span class="when">${esc(x.span)}</span></span></div>${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}${axis(day, p)}`;
     if (html !== reign) $('reign').innerHTML = reign = html;
   }
   const eraName = Object.fromEntries(history.eras.map(e => [e.id, e.name]));
@@ -345,6 +373,51 @@ function start({ meta, hexes }, elections, districts, history) {
   const bindEvents = (box, fly) => box.querySelectorAll('[data-event]').forEach(b =>
     b.onclick = () => openEvent(history.events.find(e => e.id === b.dataset.event), fly));
 
+  // ---------- 地图标志：圆形徽章 ----------
+  const icons = [...new Set(landmarks.map(l => l.icon))];
+  const BADGE = { gov: '#f3e3b3', wonder: '#f6b8a0', nature: '#bfe8b0', edu: '#cfc4f7', industry: '#d5dbe3', power: '#ffe37a', port: '#a9dcf5' };
+  const SHIFT = [[0, 0], [0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1.8], [1.8, 0], [-1.8, 0], [0, 1.8]];
+  const badgeAtlas = (() => {
+    const c = Object.assign(document.createElement('canvas'), { width: 96 * icons.length, height: 96 }), g = c.getContext('2d');
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    icons.forEach((icon, i) => {
+      const x = i * 96 + 48;
+      g.beginPath(); g.arc(x, 48, 42, 0, 7); g.fillStyle = BADGE[landmarks.find(l => l.icon === icon).kind]; g.fill();
+      g.lineWidth = 6; g.strokeStyle = '#10151c'; g.stroke();
+      g.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+      g.fillStyle = '#111'; g.fillText(icon, x, 51);
+    });
+    return c;
+  })();
+  const badgeMap = Object.fromEntries(icons.map((icon, i) => [icon, { x: i * 96, y: 0, width: 96, height: 96, mask: false }]));
+  // 缩小时只放重点；和名称、图钉或彼此相撞就挪到旁边，实在没地方才不放
+  const badgeSize = zoom => zoom >= TOWN_ZOOM ? 30 : 25;
+  function badges(points) {
+    const zoom = map.getZoom(), focus = state.pin?.county, size = badgeSize(zoom);
+    const names = focus ? townLabels.filter(d => d.county === focus) : zoom >= TOWN_ZOOM ? uncrowded(townLabels, 42) : countyLabels;
+    const taken = [
+      ...names.map(d => { const q = map.project(d.position), [a, b] = NUDGE[d.text] || [0, 0]; return [q.x + a, q.y + b, 22 + size / 2, 7 + size / 2]; }),
+      ...points.map(d => { const q = map.project(d.position); return [q.x, q.y, 5 + size / 2, 5 + size / 2]; })
+    ];
+    const tier = focus || zoom >= TOWN_ZOOM ? 3 : zoom >= 7.6 ? 2 : 1;
+    return landmarks.filter(l => l.tier <= tier && state.kinds.has(l.kind) && (!focus || l.town.startsWith(focus))).flatMap(l => {
+      const { x, y } = map.project([l.lng, l.lat]);
+      const free = SHIFT.map(([a, b]) => [a * size, b * size]).find(([dx, dy]) =>
+        !taken.some(([a, b, w, h]) => Math.abs(a - x - dx) < w && Math.abs(b - y - dy) < h));
+      if (!free) return [];
+      taken.push([x + free[0], y + free[1], size, size]);
+      return [{ ...l, shift: free }];
+    });
+  }
+  function openLandmark(l) {
+    state.pin = state.event = null;
+    $('events').classList.add('closed');
+    card(`<h3>${l.icon} ${esc(l.name)}</h3><div class="note">${esc(kinds.find(k => k.id === l.kind).name)} · ${esc(l.town)}${l.approx ? ' · 大致位置' : ''}</div>
+      ${l.note ? `<p>${esc(l.note)}</p>` : ''}<p><a href="${esc(l.url)}" target="_blank" rel="noopener">维基百科</a></p>`);
+    drawEvents();
+    render();
+  }
+
   // ---------- 绘制 ----------
   const overlay = new deck.MapLibreOverlay({ interleaved: false, layers: [] });
   map.addControl(overlay);
@@ -366,7 +439,7 @@ function start({ meta, hexes }, elections, districts, history) {
       onClick: ({ object, layer }) => {
         if (tour) return object && layer.id === 'events' && stop.has(object.e) && jump(stop.get(object.e));
         if (!object) return select(null);
-        layer.id === 'events' ? pickEvent(object) : select(recordOf(object));
+        layer.id === 'events' ? pickEvent(object) : layer.id === 'badges' ? openLandmark(object) : select(recordOf(object));
       },
       getCursor: ({ isHovering }) => isHovering ? 'pointer' : 'grab',
       layers: [
@@ -387,6 +460,10 @@ function start({ meta, hexes }, elections, districts, history) {
         pin && pin.id !== focus && lines('selected', outline(pin), [255, 214, 110], 4),
         ...(tour ? railLayers() : []),
         ...nameLayers(near, byTown),
+        !tour && new deck.IconLayer({
+          id: 'badges', data: badges(points), getPosition: l => [l.lng, l.lat], getIcon: l => l.icon, sizeUnits: 'pixels',
+          getSize: badgeSize(map.getZoom()), getPixelOffset: l => l.shift, iconAtlas: badgeAtlas, iconMapping: badgeMap, pickable: true, updateTriggers: { getSize: map.getZoom() >= TOWN_ZOOM }
+        }),
         new deck.ScatterplotLayer({
           id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
           getRadius: d => d.e === state.event ? 9 : 6, getLineColor: [0, 0, 0], getLineWidth: 2, pickable: true,
@@ -551,7 +628,7 @@ function start({ meta, hexes }, elections, districts, history) {
   // ---------- 提示、卡片 ----------
   const dot = c => `<i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${partyOf(c)[1]}"></i>`;
   function hover({ object, layer, x, y }) {
-    const tip = $('tip'), over = object && layer.id !== 'events' ? recordOf(object) : null;
+    const tip = $('tip'), over = object && layer.id === 'hex' ? recordOf(object) : null;
     if (over !== state.hover) {
       state.hover = over;
       if (unit() !== 'hex' && !state.tour) render();
@@ -559,7 +636,9 @@ function start({ meta, hexes }, elections, districts, history) {
     if (state.tour && over) object = null;
     tip.style.display = object ? 'block' : 'none';
     if (!object) return;
-    if (layer.id === 'events') {
+    if (layer.id === 'badges') {
+      tip.innerHTML = `<h3>${object.icon} ${esc(object.name)}</h3><div class="note">${esc(object.note)}</div>`;
+    } else if (layer.id === 'events') {
       tip.innerHTML = `<h3>${esc(object.e.title)}</h3><div>${esc(object.e.date)} · ${esc(object.place)}</div>`
         + (n => n > 1 ? `<div class="city">重叠 ${n} 件，点击查看</div>` : '')(stacked(object).length);
     } else {
@@ -712,7 +791,12 @@ function start({ meta, hexes }, elections, districts, history) {
     window.history.replaceState(null, '', '#' + state.layer);
     cache = new Map();
     document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === state.layer));
-    $('legend').innerHTML = legend();
+    $('legend').innerHTML = legend() + `<div class="kinds"><span class="note">地图标志</span>${kinds.map(k =>
+      `<button data-kind="${k.id}" aria-pressed="${state.kinds.has(k.id)}" title="${esc(k.name)}" aria-label="${esc(k.name)}">${k.icon}<span>${esc(k.name)}</span></button>`).join('')}</div>`;
+    document.querySelectorAll('#legend [data-kind]').forEach(b => b.onclick = () => {
+      state.kinds.delete(b.dataset.kind) || state.kinds.add(b.dataset.kind);
+      update();
+    });
     for (const k of ['unit', 'election']) {
       document.querySelectorAll(`#legend [data-${k}]`).forEach(b => b.onclick = () => {
         if (k === 'unit') { state.pin = null; if (!state.event) card(null); }
@@ -733,7 +817,7 @@ function start({ meta, hexes }, elections, districts, history) {
   $('stat').textContent = `${counties.size} 县市 · ${towns.size} 乡镇市区 · ${fmt(districts.towns.reduce((a, t) => a + t.pop, 0))} 人（2021）`;
   $('credit').lastElementChild.innerHTML = Object.values(meta.sources).map(s =>
       `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>（${esc(s.version)}${s.credit ? '；' + esc(s.credit) : ''}）`).join('、')
-    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。周边陆地轮廓：Natural Earth。历史事件为人工整理，出处见各条目。';
+    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。周边陆地轮廓：Natural Earth。历史事件与地图标志为人工整理，出处见各条目。';
   if (innerWidth <= 700) $('events').classList.add('closed');
   drawEvents();
   update();
