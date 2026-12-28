@@ -89,6 +89,19 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 再加一场选举：在 `fetch.py` 的 `ELECTIONS` 填主题代码（见 `https://db.cec.gov.tw/static/elections/list/ELC_C1.json` 等清单），在 `08_election.py` 的 `META` 加说明。
 
+### 历届选举
+
+`pipeline/10_history.py` 输出 `web/data/history.json`：1996 年起的总统、1994 年起的县市长、1995 年起的立委，连同最近两场共 26 场，都换算到今天的 368 个乡镇市区。
+
+- 只到乡镇一级：村里多次改编，旧资料对不到今天的村里，所以这些场次不能按格子看。
+- 县市长 2014 年以前分两年选，合成一场；1994 年用台湾省长加台北、高雄市长。改制前分开选的县市（如台中县、台中市）合看时按政党加总。
+- 立委 2008 年起用政党票；之前没有政党票，用区域立委得票按政党加总，两段不能直接相比。
+- 官方资料的已知出入：2001 立委台北县乡镇加总比县市合计少 0.12%、高雄市少 9 票；2004 立委云林、台东的县市合计档重复计票，改用选区档。
+
+### 事件类型与人物支线
+
+`web/data/events.json` 的每件事有 `type`（抗争、镇压、制度）；`roles` 把事件挂到人物支线（`threads`：柯文哲、韩国瑜、沈伯洋），`vote` 连到那场选举的地图。支线的串法是本站整理，不是学界定论。
+
 对照表 `pipeline/out/hex_vill_weights.parquet`（`h3, VILLCODE, area_m2, vill_share, hex_share`）由 `build.py` 生成，不进 git。代码第 9 位是 `G` 的是补上的缺口地块。
 
 ## 授权

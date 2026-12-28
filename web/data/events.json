@@ -253,7 +253,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%B9%99%E6%9C%AA%E6%88%B0%E7%88%AD"
     }
    ],
-   "at": "1895-05-29"
+   "at": "1895-05-29",
+   "type": "protest"
   },
   {
    "id": "1896",
@@ -278,7 +279,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%9B%B2%E6%9E%97%E5%A4%A7%E5%B1%A0%E6%AE%BA"
     }
    ],
-   "at": "1896-06-20"
+   "at": "1896-06-20",
+   "type": "repress"
   },
   {
    "id": "1907",
@@ -302,7 +304,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%8C%97%E5%9F%94%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1907-11-14"
+   "at": "1907-11-14",
+   "type": "protest"
   },
   {
    "id": "1914a",
@@ -326,7 +329,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%8B%97%E6%A0%97%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1914-02-16"
+   "at": "1914-02-16",
+   "type": "repress"
   },
   {
    "id": "1914b",
@@ -351,7 +355,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%A4%AA%E9%AD%AF%E9%96%A3%E6%88%B0%E7%88%AD"
     }
    ],
-   "at": "1914-05-17"
+   "at": "1914-05-17",
+   "type": "repress"
   },
   {
    "id": "1915a",
@@ -375,7 +380,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%A4%A7%E5%88%86%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1915-05-17"
+   "at": "1915-05-17",
+   "type": "protest"
   },
   {
    "id": "1915b",
@@ -406,7 +412,33 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%A5%BF%E4%BE%86%E5%BA%B5%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1915-08-01"
+   "at": "1915-08-01",
+   "type": "protest"
+  },
+  {
+   "id": "1921a",
+   "era": "japan",
+   "year": 1921,
+   "date": "1921-01-30 至 1934-09-02",
+   "title": "台湾议会设置请愿",
+   "text": "林献堂领衔、178 人联署，向日本帝国议会要求设置民选的台湾议会。14 年间请愿 15 次，全部没有被采纳。抗争从此由武力转向体制内的政治运动。",
+   "places": [
+    {
+     "name": "雾峰林家（林献堂故居）",
+     "town": "台中市霧峰區",
+     "lat": 24.0617,
+     "lng": 120.701,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：臺灣議會設置請願運動",
+     "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3%E8%AD%B0%E6%9C%83%E8%A8%AD%E7%BD%AE%E8%AB%8B%E9%A1%98%E9%81%8B%E5%8B%95"
+    }
+   ],
+   "at": "1921-01-30",
+   "type": "protest"
   },
   {
    "id": "1921",
@@ -430,7 +462,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3%E6%96%87%E5%8C%96%E5%8D%94%E6%9C%83"
     }
    ],
-   "at": "1921-10-17"
+   "at": "1921-10-17",
+   "type": "protest"
   },
   {
    "id": "1923",
@@ -454,7 +487,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E6%B2%BB%E8%AD%A6%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1923-12-16"
+   "at": "1923-12-16",
+   "type": "repress"
   },
   {
    "id": "1925",
@@ -478,7 +512,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%BA%8C%E6%9E%97%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1925-10-21"
+   "at": "1925-10-21",
+   "type": "protest"
   },
   {
    "id": "1927",
@@ -502,7 +537,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3%E6%B0%91%E7%9C%BE%E9%BB%A8_%281927%E5%B9%B4%29"
     }
    ],
-   "at": "1927-07-10"
+   "at": "1927-07-10",
+   "type": "protest"
   },
   {
    "id": "1930",
@@ -531,7 +567,37 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%9C%A7%E7%A4%BE%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1930-10-27"
+   "at": "1930-10-27",
+   "type": "protest"
+  },
+  {
+   "id": "1935",
+   "era": "japan",
+   "year": 1935,
+   "date": "1935-11-22",
+   "title": "第一次地方选举",
+   "text": "台湾人首次投票，选出半数市会议员与街庄协议会员，另一半由官方指派。只有 25 岁以上、年纳税 5 圆以上的男性可以投票。",
+   "places": [
+    {
+     "name": "台中市役所（当时的市政府）",
+     "town": "台中市西區",
+     "lat": 24.1385,
+     "lng": 120.6793,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：1935年臺灣市會及街庄協議會員選舉",
+     "url": "https://zh.wikipedia.org/wiki/1935%E5%B9%B4%E8%87%BA%E7%81%A3%E5%B8%82%E6%9C%83%E5%8F%8A%E8%A1%97%E5%BA%84%E5%8D%94%E8%AD%B0%E6%9C%83%E5%93%A1%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "自由时报（投票资格）",
+     "url": "https://news.ltn.com.tw/news/politics/breakingnews/2622690"
+    }
+   ],
+   "at": "1935-11-22",
+   "type": "system"
   },
   {
    "id": "1945",
@@ -558,7 +624,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%BA%8C%E4%BA%8C%E5%85%AB%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1945-10-25"
+   "at": "1945-10-25",
+   "type": "system"
   },
   {
    "id": "1947",
@@ -614,7 +681,32 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%BA%8C%E4%BA%8C%E5%85%AB%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1947-02-27"
+   "at": "1947-02-27",
+   "type": "repress"
+  },
+  {
+   "id": "1948",
+   "era": "martial",
+   "year": 1948,
+   "date": "1948-05-10 至 1991-05-01",
+   "title": "动员戡乱时期临时条款",
+   "text": "国民大会在南京制定，冻结宪法的部分条文，来台后继续适用 43 年。它和戒严令是当时限制民主的两道锁。",
+   "places": [
+    {
+     "name": "中山堂（国民大会曾在此开会）",
+     "town": "台北市中正區",
+     "lat": 25.04315,
+     "lng": 121.51008
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：動員戡亂時期臨時條款",
+     "url": "https://zh.wikipedia.org/wiki/%E5%8B%95%E5%93%A1%E6%88%A1%E4%BA%82%E6%99%82%E6%9C%9F%E8%87%A8%E6%99%82%E6%A2%9D%E6%AC%BE"
+    }
+   ],
+   "at": "1948-05-10",
+   "type": "system"
   },
   {
    "id": "1949a",
@@ -643,7 +735,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%9B%9B%E5%85%AD%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1949-04-06"
+   "at": "1949-04-06",
+   "type": "repress"
   },
   {
    "id": "1949b",
@@ -666,7 +759,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3%E7%9C%81%E6%88%92%E5%9A%B4%E4%BB%A4"
     }
    ],
-   "at": "1949-05-20"
+   "at": "1949-05-20",
+   "type": "system"
   },
   {
    "id": "1949c",
@@ -689,7 +783,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E6%BE%8E%E6%B9%96%E4%B8%83%E4%B8%80%E4%B8%89%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1949-07-13"
+   "at": "1949-07-13",
+   "type": "repress"
   },
   {
    "id": "1950",
@@ -730,7 +825,33 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%9C%8B%E5%AE%B6%E4%BA%BA%E6%AC%8A%E5%8D%9A%E7%89%A9%E9%A4%A8"
     }
    ],
-   "at": "1950-06-01"
+   "at": "1950-06-01",
+   "type": "repress"
+  },
+  {
+   "id": "1950b",
+   "era": "martial",
+   "year": 1950,
+   "date": "1950-08-12 至 1951-07-29",
+   "title": "首次县市长直选",
+   "text": "全台分八期投票，选出 21 位县市长，投票率 79.6%。国民党拿下 17 席，另 4 席由无党籍和民社党当选。省长仍不开放选举。地方选举后来成了党外运动的舞台。",
+   "places": [
+    {
+     "name": "花莲县（第一期投票）",
+     "town": "花蓮縣花蓮市",
+     "lat": 23.9914,
+     "lng": 121.6198,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：1950年—1951年中華民國縣市長選舉",
+     "url": "https://zh.wikipedia.org/wiki/1950%E5%B9%B4%E2%80%941951%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%B8%A3%E5%B8%82%E9%95%B7%E9%81%B8%E8%88%89"
+    }
+   ],
+   "at": "1950-08-12",
+   "type": "system"
   },
   {
    "id": "1952",
@@ -755,7 +876,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%B9%BF%E7%AA%9F%E5%9F%BA%E5%9C%B0%E6%A1%88"
     }
    ],
-   "at": "1952-12-29"
+   "at": "1952-12-29",
+   "type": "repress"
   },
   {
    "id": "1957",
@@ -779,7 +901,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%BA%94%E4%BA%8C%E5%9B%9B%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1957-05-24"
+   "at": "1957-05-24",
+   "type": "protest"
   },
   {
    "id": "1960",
@@ -807,7 +930,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%87%AA%E7%94%B1%E4%B8%AD%E5%9C%8B_%28%E9%9B%9C%E8%AA%8C%29"
     }
    ],
-   "at": "1960-09-04"
+   "at": "1960-09-04",
+   "type": "repress"
   },
   {
    "id": "1964",
@@ -830,7 +954,32 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%8F%B0%E7%81%A3%E8%87%AA%E6%95%91%E9%81%8B%E5%8B%95%E5%AE%A3%E8%A8%80"
     }
    ],
-   "at": "1964-09-20"
+   "at": "1964-09-20",
+   "type": "protest"
+  },
+  {
+   "id": "1969",
+   "era": "martial",
+   "year": 1969,
+   "date": "1969-12-20",
+   "title": "立法委员首次增选",
+   "text": "1948 年选出的立委一直没有改选。这一天台湾首次增选 11 席，黄信介在台北市当选，是「万年国会」打开的第一道缝。",
+   "places": [
+    {
+     "name": "立法院",
+     "town": "台北市中正區",
+     "lat": 25.04389,
+     "lng": 121.51944
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：1969年中華民國立法委員選舉",
+     "url": "https://zh.wikipedia.org/wiki/1969%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%AB%8B%E6%B3%95%E5%A7%94%E5%93%A1%E9%81%B8%E8%88%89"
+    }
+   ],
+   "at": "1969-12-20",
+   "type": "system"
   },
   {
    "id": "1970",
@@ -854,7 +1003,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E6%B3%B0%E6%BA%90%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1970-02-08"
+   "at": "1970-02-08",
+   "type": "protest"
   },
   {
    "id": "1977",
@@ -878,7 +1028,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%B8%AD%E5%A3%A2%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1977-11-19"
+   "at": "1977-11-19",
+   "type": "protest"
   },
   {
    "id": "1979a",
@@ -902,7 +1053,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E6%A9%8B%E9%A0%AD%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1979-01-22"
+   "at": "1979-01-22",
+   "type": "protest"
   },
   {
    "id": "1979b",
@@ -933,7 +1085,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E7%BE%8E%E9%BA%97%E5%B3%B6%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1979-12-10"
+   "at": "1979-12-10",
+   "type": "protest"
   },
   {
    "id": "1980",
@@ -956,7 +1109,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E6%9E%97%E5%AE%85%E8%A1%80%E6%A1%88"
     }
    ],
-   "at": "1980-02-28"
+   "at": "1980-02-28",
+   "type": "repress"
   },
   {
    "id": "1981",
@@ -981,7 +1135,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%99%B3%E6%96%87%E6%88%90%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1981-07-03"
+   "at": "1981-07-03",
+   "type": "repress"
   },
   {
    "id": "1986a",
@@ -1005,7 +1160,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%B9%BF%E6%B8%AF%E5%B1%85%E6%B0%91%E5%8F%8D%E6%9D%9C%E9%82%A6%E8%A8%AD%E5%BB%A0%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "1986-03-01"
+   "at": "1986-03-01",
+   "type": "protest"
   },
   {
    "id": "1986b",
@@ -1032,7 +1188,32 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%9C%93%E5%B1%B1%E5%A4%A7%E9%A3%AF%E5%BA%97"
     }
    ],
-   "at": "1986-09-28"
+   "at": "1986-09-28",
+   "type": "protest"
+  },
+  {
+   "id": "1987",
+   "era": "democracy",
+   "year": 1987,
+   "date": "1987-07-15",
+   "title": "解除戒严",
+   "text": "蒋经国宣布 7 月 15 日零时起解严，结束 38 年的戒严。党禁、报禁随后开放。",
+   "places": [
+    {
+     "name": "总统府",
+     "town": "台北市中正區",
+     "lat": 25.04,
+     "lng": 121.51194
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：臺灣省戒嚴令",
+     "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3%E7%9C%81%E6%88%92%E5%9A%B4%E4%BB%A4"
+    }
+   ],
+   "at": "1987-07-15",
+   "type": "system"
   },
   {
    "id": "1988a",
@@ -1056,7 +1237,8 @@
      "url": "https://www.taipeitimes.com/News/feat/archives/2017/02/19/2003665262"
     }
    ],
-   "at": "1988-02-20"
+   "at": "1988-02-20",
+   "type": "protest"
   },
   {
    "id": "1988b",
@@ -1083,7 +1265,8 @@
      "url": "https://www.cna.com.tw/news/aipl/201805200070.aspx"
     }
    ],
-   "at": "1988-05-20"
+   "at": "1988-05-20",
+   "type": "protest"
   },
   {
    "id": "1989",
@@ -1107,7 +1290,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%84%AD%E5%8D%97%E6%A6%95"
     }
    ],
-   "at": "1989-04-07"
+   "at": "1989-04-07",
+   "type": "protest"
   },
   {
    "id": "1990",
@@ -1136,7 +1320,60 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%87%8E%E7%99%BE%E5%90%88%E5%AD%B8%E9%81%8B"
     }
    ],
-   "at": "1990-03-16"
+   "at": "1990-03-16",
+   "type": "protest"
+  },
+  {
+   "id": "1990b",
+   "era": "democracy",
+   "year": 1990,
+   "date": "1990-06-28",
+   "title": "国是会议",
+   "text": "李登辉回应野百合学运而召开，朝野共同参加，达成终止动员戡乱、回归宪法、分两阶段修宪等共识。",
+   "places": [
+    {
+     "name": "圆山大饭店",
+     "town": "台北市中山區",
+     "lat": 25.0787,
+     "lng": 121.5264
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：國是會議",
+     "url": "https://zh.wikipedia.org/wiki/%E5%9C%8B%E6%98%AF%E6%9C%83%E8%AD%B0"
+    }
+   ],
+   "at": "1990-06-28",
+   "type": "system"
+  },
+  {
+   "id": "1991a",
+   "era": "democracy",
+   "year": 1991,
+   "date": "1991-05-01、12-21",
+   "title": "终止动员戡乱、国大全面改选",
+   "text": "临时条款 5 月 1 日废止。12 月 21 日国民大会首次全面改选，国民党得 254 席、民进党 66 席。",
+   "places": [
+    {
+     "name": "总统府",
+     "town": "台北市中正區",
+     "lat": 25.04,
+     "lng": 121.51194
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：動員戡亂時期臨時條款",
+     "url": "https://zh.wikipedia.org/wiki/%E5%8B%95%E5%93%A1%E6%88%A1%E4%BA%82%E6%99%82%E6%9C%9F%E8%87%A8%E6%99%82%E6%A2%9D%E6%AC%BE"
+    },
+    {
+     "name": "维基百科：1991年中華民國國民大會代表選舉",
+     "url": "https://zh.wikipedia.org/wiki/1991%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E5%9C%8B%E6%B0%91%E5%A4%A7%E6%9C%83%E4%BB%A3%E8%A1%A8%E9%81%B8%E8%88%89"
+    }
+   ],
+   "at": "1991-05-01",
+   "type": "system"
   },
   {
    "id": "1991",
@@ -1163,7 +1400,78 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E5%88%91%E6%B3%95%E7%AC%AC%E4%B8%80%E7%99%BE%E6%A2%9D"
     }
    ],
-   "at": "1991-05-09"
+   "at": "1991-05-09",
+   "type": "repress"
+  },
+  {
+   "id": "1992",
+   "era": "democracy",
+   "year": 1992,
+   "date": "1992-05-15、12-19",
+   "title": "刑法一百条修正、立法院全面改选",
+   "text": "5 月 15 日修法，内乱罪只罚使用强暴胁迫的行为，主张和言论不再入罪。12 月 19 日立法院首次全面改选，161 席中国民党 95 席、民进党 51 席。",
+   "places": [
+    {
+     "name": "立法院",
+     "town": "台北市中正區",
+     "lat": 25.04389,
+     "lng": 121.51944
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：中華民國刑法第一百條",
+     "url": "https://zh.wikipedia.org/wiki/%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E5%88%91%E6%B3%95%E7%AC%AC%E4%B8%80%E7%99%BE%E6%A2%9D"
+    },
+    {
+     "name": "维基百科：1992年中華民國立法委員選舉",
+     "url": "https://zh.wikipedia.org/wiki/1992%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%AB%8B%E6%B3%95%E5%A7%94%E5%93%A1%E9%81%B8%E8%88%89"
+    }
+   ],
+   "at": "1992-05-15",
+   "type": "system"
+  },
+  {
+   "id": "1994",
+   "era": "democracy",
+   "year": 1994,
+   "date": "1994-12-03",
+   "title": "省长、台北与高雄市长直选",
+   "text": "宋楚瑜当选台湾省长，陈水扁当选台北市长，吴敦义当选高雄市长。台北市的国民党与新党票源分裂，陈水扁以 43.7% 胜出，是民进党首次执政首都。",
+   "places": [
+    {
+     "name": "台北市政府",
+     "town": "台北市信義區",
+     "lat": 25.0375,
+     "lng": 121.5637
+    },
+    {
+     "name": "台湾省政府（中兴新村）",
+     "town": "南投縣南投市",
+     "lat": 23.954,
+     "lng": 120.687,
+     "approx": true
+    },
+    {
+     "name": "高雄市政府",
+     "town": "高雄市苓雅區",
+     "lat": 22.62084,
+     "lng": 120.31202
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：1994年中華民國省市長暨省市議員選舉",
+     "url": "https://zh.wikipedia.org/wiki/1994%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%9C%81%E5%B8%82%E9%95%B7%E6%9A%A8%E7%9C%81%E5%B8%82%E8%AD%B0%E5%93%A1%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "1994-12-03",
+   "type": "system",
+   "vote": "mayor1994"
   },
   {
    "id": "1996",
@@ -1186,7 +1494,9 @@
      "url": "https://zh.wikipedia.org/wiki/1996%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%B8%BD%E7%B5%B1%E9%81%B8%E8%88%89"
     }
    ],
-   "at": "1996-03-23"
+   "at": "1996-03-23",
+   "type": "system",
+   "vote": "president1996"
   },
   {
    "id": "2000",
@@ -1209,7 +1519,9 @@
      "url": "https://zh.wikipedia.org/wiki/2000%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%B8%BD%E7%B5%B1%E9%81%B8%E8%88%89"
     }
    ],
-   "at": "2000-03-18"
+   "at": "2000-03-18",
+   "type": "system",
+   "vote": "president2000"
   },
   {
    "id": "2004",
@@ -1234,7 +1546,9 @@
      "url": "https://zh.wikipedia.org/wiki/%E4%B8%89%E4%B8%80%E4%B9%9D%E6%A7%8D%E6%93%8A%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "2004-03-19"
+   "at": "2004-03-19",
+   "type": "system",
+   "vote": "president2004"
   },
   {
    "id": "2006",
@@ -1257,7 +1571,37 @@
      "url": "https://zh.wikipedia.org/wiki/%E7%99%BE%E8%90%AC%E4%BA%BA%E6%B0%91%E5%80%92%E6%89%81%E9%81%8B%E5%8B%95"
     }
    ],
-   "at": "2006-09-09"
+   "at": "2006-09-09",
+   "type": "protest"
+  },
+  {
+   "id": "2008a",
+   "era": "now",
+   "year": 2008,
+   "date": "2008-03-22",
+   "title": "第二次政党轮替",
+   "text": "马英九以 58.45% 当选，国民党重新执政。同年 1 月立委选举，民进党只剩 113 席中的 27 席。",
+   "places": [
+    {
+     "name": "总统府",
+     "town": "台北市中正區",
+     "lat": 25.04,
+     "lng": 121.51194
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：2008年中華民國總統選舉",
+     "url": "https://zh.wikipedia.org/wiki/2008%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%B8%BD%E7%B5%B1%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "维基百科：2008年中華民國立法委員選舉",
+     "url": "https://zh.wikipedia.org/wiki/2008%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%AB%8B%E6%B3%95%E5%A7%94%E5%93%A1%E9%81%B8%E8%88%89"
+    }
+   ],
+   "at": "2008-03-22",
+   "type": "system",
+   "vote": "president2008"
   },
   {
    "id": "2008",
@@ -1286,7 +1630,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E9%87%8E%E8%8D%89%E8%8E%93%E9%81%8B%E5%8B%95"
     }
    ],
-   "at": "2008-11-06"
+   "at": "2008-11-06",
+   "type": "protest"
   },
   {
    "id": "2013",
@@ -1309,7 +1654,8 @@
      "url": "https://zh.wikipedia.org/wiki/%E6%B4%AA%E4%BB%B2%E4%B8%98%E4%BA%8B%E4%BB%B6"
     }
    ],
-   "at": "2013-08-03"
+   "at": "2013-08-03",
+   "type": "protest"
   },
   {
    "id": "2014",
@@ -1344,7 +1690,73 @@
      "url": "https://zh.wikipedia.org/wiki/%E5%A4%AA%E9%99%BD%E8%8A%B1%E5%AD%B8%E9%81%8B"
     }
    ],
-   "at": "2014-03-18"
+   "at": "2014-03-18",
+   "type": "protest"
+  },
+  {
+   "id": "2014b",
+   "era": "now",
+   "year": 2014,
+   "date": "2014-11-29",
+   "title": "柯文哲当选台北市长",
+   "text": "无党籍的外科医师柯文哲得 57.2%，民进党没有提名、支持他参选。同一天民进党拿下 13 个县市。",
+   "places": [
+    {
+     "name": "台北市政府",
+     "town": "台北市信義區",
+     "lat": 25.0375,
+     "lng": 121.5637
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：柯文哲",
+     "url": "https://zh.wikipedia.org/wiki/%E6%9F%AF%E6%96%87%E5%93%B2"
+    },
+    {
+     "name": "维基百科：2014年中華民國直轄市長及縣市長選舉",
+     "url": "https://zh.wikipedia.org/wiki/2014%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%9B%B4%E8%BD%84%E5%B8%82%E9%95%B7%E5%8F%8A%E7%B8%A3%E5%B8%82%E9%95%B7%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2014-11-29",
+   "type": "system",
+   "vote": "mayor2014",
+   "roles": {
+    "ko": "首次参选就当选，靠的是不满两大党的选民"
+   }
+  },
+  {
+   "id": "2016",
+   "era": "now",
+   "year": 2016,
+   "date": "2016-01-16",
+   "title": "第三次政党轮替",
+   "text": "蔡英文以 56.1% 当选，是第一位女总统。民进党同时首次拿下立法院过半席次。",
+   "places": [
+    {
+     "name": "总统府",
+     "town": "台北市中正區",
+     "lat": 25.04,
+     "lng": 121.51194
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：2016年中華民國總統選舉",
+     "url": "https://zh.wikipedia.org/wiki/2016%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%B8%BD%E7%B5%B1%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2016-01-16",
+   "type": "system",
+   "vote": "president2016"
   },
   {
    "id": "2017",
@@ -1373,7 +1785,161 @@
      "url": "https://zh.wikipedia.org/wiki/%E8%87%BA%E7%81%A3%E5%90%8C%E6%80%A7%E5%A9%9A%E5%A7%BB%E9%87%8B%E6%86%B2%E6%A1%88"
     }
    ],
-   "at": "2017-05-24"
+   "at": "2017-05-24",
+   "type": "system"
+  },
+  {
+   "id": "2017b",
+   "era": "now",
+   "year": 2017,
+   "date": "2017-12-05 至 2022-05-30",
+   "title": "促进转型正义",
+   "text": "立法院通过《促进转型正义条例》。2018 年 5 月成立的促转会公开政治档案、撤销威权时期的有罪判决，2022 年 5 月结束运作。",
+   "places": [
+    {
+     "name": "促转会（安和路）",
+     "town": "台北市大安區",
+     "lat": 25.033,
+     "lng": 121.5521,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：促進轉型正義委員會",
+     "url": "https://zh.wikipedia.org/wiki/%E4%BF%83%E9%80%B2%E8%BD%89%E5%9E%8B%E6%AD%A3%E7%BE%A9%E5%A7%94%E5%93%A1%E6%9C%83"
+    }
+   ],
+   "at": "2017-12-05",
+   "type": "system"
+  },
+  {
+   "id": "2018a",
+   "era": "now",
+   "year": 2018,
+   "date": "2018-11-24",
+   "title": "韩流：韩国瑜当选高雄市长",
+   "text": "国民党的韩国瑜得 53.9%，击败陈其迈，结束民进党在高雄市 20 年的执政。国民党当天在全台拿下 15 个县市。",
+   "places": [
+    {
+     "name": "高雄市政府",
+     "town": "高雄市苓雅區",
+     "lat": 22.62084,
+     "lng": 120.31202
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：韓國瑜",
+     "url": "https://zh.wikipedia.org/wiki/%E9%9F%93%E5%9C%8B%E7%91%9C"
+    },
+    {
+     "name": "维基百科：2018年中華民國直轄市長及縣市長選舉",
+     "url": "https://zh.wikipedia.org/wiki/2018%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%9B%B4%E8%BD%84%E5%B8%82%E9%95%B7%E5%8F%8A%E7%B8%A3%E5%B8%82%E9%95%B7%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2018-11-24",
+   "type": "system",
+   "vote": "mayor2018",
+   "roles": {
+    "han": "党内非主流人物，在民进党的地盘以网络声量和造势翻盘"
+   }
+  },
+  {
+   "id": "2018b",
+   "era": "now",
+   "year": 2018,
+   "date": "2018-11-24",
+   "title": "柯文哲险胜连任",
+   "text": "民进党这次自己提名姚文智，三人竞争。柯文哲以 41.1% 当选，只比丁守中多 3,567 票（重新验票后的数字）。",
+   "places": [
+    {
+     "name": "台北市政府",
+     "town": "台北市信義區",
+     "lat": 25.0375,
+     "lng": 121.5637
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：2018年臺北市市長選舉",
+     "url": "https://zh.wikipedia.org/wiki/2018%E5%B9%B4%E8%87%BA%E5%8C%97%E5%B8%82%E5%B8%82%E9%95%B7%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2018-11-24",
+   "type": "system",
+   "vote": "mayor2018",
+   "roles": {
+    "ko": "批评蔡英文政府后与民进党分手，得票率降到 41%"
+   }
+  },
+  {
+   "id": "2019",
+   "era": "now",
+   "year": 2019,
+   "date": "2019-08-06",
+   "title": "柯文哲创立台湾民众党",
+   "text": "111 名创党党员在台大医院国际会议中心开会，推举柯文哲为主席。隔年立委选举拿到 158 万张政党票、5 席。",
+   "places": [
+    {
+     "name": "台大医院国际会议中心",
+     "town": "台北市中正區",
+     "lat": 25.0411,
+     "lng": 121.5203,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：台灣民眾黨",
+     "url": "https://zh.wikipedia.org/wiki/%E5%8F%B0%E7%81%A3%E6%B0%91%E7%9C%BE%E9%BB%A8"
+    }
+   ],
+   "at": "2019-08-06",
+   "type": "protest",
+   "roles": {
+    "ko": "个人声势变成一个政党"
+   }
+  },
+  {
+   "id": "2020a",
+   "era": "now",
+   "year": 2020,
+   "date": "2020-01-11",
+   "title": "韩国瑜败选总统，蔡英文连任",
+   "text": "韩国瑜上任市长一年就参选总统，得 552 万票，输给蔡英文的 817 万票。817 万票是历来最高。",
+   "places": [
+    {
+     "name": "总统府",
+     "town": "台北市中正區",
+     "lat": 25.04,
+     "lng": 121.51194
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：韓國瑜",
+     "url": "https://zh.wikipedia.org/wiki/%E9%9F%93%E5%9C%8B%E7%91%9C"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2020-01-11",
+   "type": "system",
+   "vote": "president2020",
+   "roles": {
+    "han": "热潮推到全台，但没有赢"
+   }
   },
   {
    "id": "2020",
@@ -1400,7 +1966,49 @@
      "url": "https://news.pts.org.tw/article/482011"
     }
    ],
-   "at": "2020-06-06"
+   "at": "2020-06-06",
+   "type": "system",
+   "roles": {
+    "han": "支持者变多，反对者也变多，任期未满就下台"
+   }
+  },
+  {
+   "id": "2024a",
+   "era": "now",
+   "year": 2024,
+   "date": "2024-01-13、02-01",
+   "title": "三党都不过半",
+   "text": "赖清德以 40.1% 当选总统，柯文哲得 369 万票居第三。立法院没有一党过半，2 月 1 日韩国瑜当选院长，民众党 8 席成为关键少数。",
+   "places": [
+    {
+     "name": "立法院",
+     "town": "台北市中正區",
+     "lat": 25.04389,
+     "lng": 121.51944
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：2024年中華民國總統選舉",
+     "url": "https://zh.wikipedia.org/wiki/2024%E5%B9%B4%E4%B8%AD%E8%8F%AF%E6%B0%91%E5%9C%8B%E7%B8%BD%E7%B5%B1%E9%81%B8%E8%88%89"
+    },
+    {
+     "name": "维基百科：韓國瑜",
+     "url": "https://zh.wikipedia.org/wiki/%E9%9F%93%E5%9C%8B%E7%91%9C"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2024-01-13",
+   "type": "system",
+   "vote": "president2024",
+   "roles": {
+    "ko": "得 26.5%，民众党成为关键少数",
+    "han": "以不分区立委重返立法院，当选院长",
+    "shen": "列民进党不分区第 2 名，首次当选立委"
+   }
   },
   {
    "id": "2024",
@@ -1432,7 +2040,13 @@
      "url": "https://www.storm.mg/article/5134327"
     }
    ],
-   "at": "2024-05-24"
+   "at": "2024-05-24",
+   "type": "protest",
+   "roles": {
+    "ko": "民众党与国民党合作推动修法",
+    "han": "以院长身份主持议事",
+    "shen": "5 月 17 日在议场推挤中被抛下受伤，成为反对修法的代表人物之一"
+   }
   },
   {
    "id": "2025",
@@ -1466,7 +2080,135 @@
      "url": "https://www.twreporter.org/a/2025-823-recall-results"
     }
    ],
-   "at": "2025-07-26"
+   "at": "2025-07-26",
+   "type": "protest",
+   "roles": {
+    "shen": "自称是罢免团体与民进党之间的沟通桥梁，失败后公开认错"
+   }
+  },
+  {
+   "id": "2026a",
+   "era": "now",
+   "year": 2026,
+   "date": "2026-03-26",
+   "title": "柯文哲一审判 17 年",
+   "text": "台北地方法院就京华城案与政治献金案，判应执行 17 年、褫夺公权 6 年。",
+   "places": [
+    {
+     "name": "台北地方法院",
+     "town": "台北市中正區",
+     "lat": 25.0372,
+     "lng": 121.5107,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "中央社（2026-03-26）",
+     "url": "https://www.cna.com.tw/news/aipl/202603265002.aspx"
+    },
+    {
+     "name": "中央社（2026-12-18，二审）",
+     "url": "https://www.cna.com.tw/news/asoc/202612180035.aspx"
+    }
+   ],
+   "at": "2026-03-26",
+   "type": "repress",
+   "disputed": "柯文哲否认犯罪并上诉，二审仍在审理，还没有定案。",
+   "roles": {
+    "ko": "2025 年 1 月辞去党主席，由黄国昌接任"
+   }
+  },
+  {
+   "id": "2026b",
+   "era": "now",
+   "year": 2026,
+   "date": "2026-11-28",
+   "title": "洋流与 2026 地方选举",
+   "text": "沈伯洋参选台北市长引发「洋流」，支持者称「小水滴」。他得 664,586 票（45.7%），输给蒋万安，是民进党台北市长候选人历来第二高票。民进党全台拿下 10 个县市。同一天废除「非核家园」的公投通过。",
+   "places": [
+    {
+     "name": "公馆夜市（9 月扫街后声量大涨）",
+     "town": "台北市中正區",
+     "lat": 25.0143,
+     "lng": 121.5337,
+     "approx": true
+    },
+    {
+     "name": "宁夏夜市",
+     "town": "台北市大同區",
+     "lat": 25.0561,
+     "lng": 121.5154,
+     "approx": true
+    }
+   ],
+   "sources": [
+    {
+     "name": "维基百科：洋流 (政治)",
+     "url": "https://zh.wikipedia.org/wiki/%E6%B4%8B%E6%B5%81%20%28%E6%94%BF%E6%B2%BB%29"
+    },
+    {
+     "name": "端传媒（选举与公投结果）",
+     "url": "https://theinitium.com/20261129-whatsnew-taiwan-eletion-result-at-a-glance/"
+    },
+    {
+     "name": "中央广播电台（败选分析）",
+     "url": "https://rti.org.tw/news?pid=1056868&uid=3"
+    },
+    {
+     "name": "中央选举委员会选举资料库",
+     "url": "https://db.cec.gov.tw/"
+    }
+   ],
+   "at": "2026-11-28",
+   "type": "system",
+   "vote": "mayor2026",
+   "trend": {
+    "party": "民主進步黨",
+    "base": "president2024"
+   },
+   "disputed": "有媒体把民进党在其他县市的胜选归功于洋流外溢；也有党内人士认为支持者太高调，反而激起对手投票。柯文哲说它和韩流的手法相似；民进党的王世坚说它从绿营基本盘凝聚，结构不同。",
+   "roles": {
+    "shen": "从不被看好到逼近，但没有拿下台北"
+   }
   }
- ]
+ ],
+ "types": [
+  {
+   "id": "protest",
+   "name": "抗争与运动",
+   "color": "#ffc53d"
+  },
+  {
+   "id": "repress",
+   "name": "镇压与司法案件",
+   "color": "#ff5a4f"
+  },
+  {
+   "id": "system",
+   "name": "制度与选举",
+   "color": "#c9a2ff"
+  }
+ ],
+ "threads": [
+  {
+   "id": "ko",
+   "name": "柯文哲",
+   "party": "台灣民眾黨",
+   "text": "从两大党之外起步，把声势变成一个政党"
+  },
+  {
+   "id": "han",
+   "name": "韩国瑜",
+   "party": "中國國民黨",
+   "text": "国民党的非主流人物，从高雄翻盘，走到立法院长"
+  },
+  {
+   "id": "shen",
+   "name": "沈伯洋",
+   "party": "民主進步黨",
+   "text": "民进党立委，在台北掀起洋流"
+  }
+ ],
+ "threads_note": "三人的共同点：都靠群众热潮冲上来，再改变下一轮的格局。2018 年柯、韩同一天胜选；2024 年三人在立法院交会。这个串法是本站的整理，不是学界定论。"
 }

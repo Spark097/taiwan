@@ -118,6 +118,30 @@ days = [e["at"] for e in ev["events"]]
 check("每件事都查得到当时的时代和执政者", all(x == sorted(x) and x[0] <= min(days) for x in starts)
       and all(len(a) == 10 and int(a[:4]) == e["year"] for a, e in zip(days, ev["events"])), f"{len(ev['rulers'])} 任")
 
+# 8 历届选举：每个政党得票与中选会县市资料相同，乡镇、县市两级加总一致
+past = json.loads((ROOT / "web/data/history.json").read_text(encoding="utf-8"))
+top = pd.read_csv(ROOT / "raw/D6_election/history_county.csv", keep_default_na=False)
+bad, now = [], {t["county"] + t["town"] for t in d["towns"]}
+for key, e in past.items():
+    ref_votes = int(top[top["key"] == key]["votes"].sum())
+    sums = [sum(n for v in e[level].values() for _, n in v) for level in ("towns", "counties")]
+    named = [0] * len(e["candidates"])
+    for v in e["towns"].values():
+        for i, n in v:
+            named[i] += n
+    if sums[0] != sums[1] or abs(sums[0] - ref_votes) > ref_votes * 0.001 or not set(e["towns"]) <= now \
+            or len(e["towns"]) != (358 if key == "mayor1994" else 368) \
+            or any(abs(a - c["votes"]) > max(100, c["votes"] * 0.005) for a, c in zip(named, e["candidates"])):
+        bad.append((key, sums, ref_votes))
+check("历届选举得票与官方一致", not bad and len(past) == 24, f"{len(past)} 场；不符 {bad}")
+# 总统选举有效票总数，另以维基百科所载官方公告核对
+known = {"president1996": 10766119, "president2000": 12664393, "president2008": 7659014 + 5444949}
+check("总统选举总票数与公告一致", all(sum(c["votes"] for c in past[k]["candidates"]) == n for k, n in known.items()), f"{len(known)} 场")
+kinds_, who = {t["id"] for t in ev["types"]}, {t["id"] for t in ev["threads"]}
+bad = [e["title"] for e in ev["events"] if e.get("type") not in kinds_ or not set(e.get("roles", {})) <= who
+       or ("vote" in e and e["vote"] not in {**past, **el})]
+check("事件都有类型，支线和选举连结有效", not bad, f"不符 {bad}")
+
 lm = json.loads((ROOT / "web/data/landmarks.json").read_text(encoding="utf-8"))["landmarks"]
 def gap(p):   # 离写明的乡镇多远（公尺）；港口、海上景点容许 1.5 公里
     q = gpd.GeoSeries([Point(p["lng"], p["lat"])], crs=4326).to_crs(3826)[0]
