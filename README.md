@@ -68,7 +68,13 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ## 地图标志
 
-`web/data/landmarks.json` 是人工整理的 80 个标志，分七类，图例底部可以逐类开关。`tier` 决定缩放到多大才出现（1 最先）。坐标主要取自中文维基百科，标 `approx` 的是大致位置；`verify.py` 会检查是否落在写明的乡镇。
+分成三层，互不影响：
+
+- **清单** `web/data/landmarks.json`：80 个地点，人工整理，分七类。`art` 指定用哪张图，`tier` 决定缩放到多大才出现（1 最先），`approx` 表示大致位置。坐标主要取自中文维基百科。
+- **插画** `web/art/*.svg`：45 张，35 张一地一图，10 张同类共用。换图只需替换同名文件（方形、透明底）。现有的由 `python -I pipeline/draw_art.py` 画出；重跑会覆盖同名文件。
+- **摆放** `web/index.html` 的 `badges()`：按缩放决定大小，避开名称、图钉和彼此。
+
+`verify.py` 会检查地点是否落在写明的乡镇、插画是否齐全。
 
 ## 选举图层
 

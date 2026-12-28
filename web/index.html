@@ -58,8 +58,10 @@
   #reign .sw { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:6px; vertical-align:-1px; } #reign .note { color:var(--dim); font-size:12px; }
   #legend .kinds { display:flex; flex-wrap:wrap; gap:3px; margin-top:8px; padding-top:7px; border-top:1px solid var(--line); }
   #legend .kinds > span { flex-basis:100%; }
-  #legend .kinds button { all:unset; cursor:pointer; box-sizing:border-box; width:calc(50% - 2px); padding:0 5px; height:25px; line-height:25px; white-space:nowrap; border-radius:6px; font-size:13px; opacity:.35; }
-  #legend .kinds button span { font-size:11px; margin-left:4px; }
+  #legend .kinds button { all:unset; cursor:pointer; box-sizing:border-box; width:calc(50% - 2px); padding:0 3px; height:27px; line-height:27px; white-space:nowrap; border-radius:6px; font-size:13px; opacity:.35; }
+  #legend .kinds button span { font-size:11px; margin-left:3px; }
+  #legend .kinds img { width:24px; height:24px; vertical-align:middle; }
+  .art { display:block; width:180px; height:180px; margin:-6px auto -8px; }
   #legend .kinds button[aria-pressed=true] { opacity:1; background:#2a3340; }
   #reign .axis { position:relative; margin:8px 12px 2px 8px; min-width:min(430px, 100%); }
   .axis i { position:absolute; font-style:normal; box-sizing:border-box; }
@@ -98,7 +100,7 @@
   #credit summary { cursor:pointer; } #credit a { color:inherit; }
   #msg { left:50%; top:50%; transform:translate(-50%,-50%); padding:14px 18px; }
   @media (max-width:700px) {
-    #reign, .touring #reign { left:12px; top:56px; max-width:180px; padding:7px 10px; } #reign .note { display:none; } #legend .kinds button { width:25px; text-align:center; padding:0; } #legend .kinds button span { display:none; } body:not(.touring) .axis .periods i { font-size:0; } body:not(.touring) #reign .years, body:not(.touring) #reign .dots { display:none; } body:not(.touring) #reign .here { height:28px; } .touring .axis .periods i { font-size:10px; } .touring #reign { max-width:none; right:12px; }
+    #reign, .touring #reign { left:12px; top:56px; max-width:180px; padding:7px 10px; } #reign .note { display:none; } #legend .kinds button { width:30px; text-align:center; padding:0; } #legend .kinds button span { display:none; } body:not(.touring) .axis .periods i { font-size:0; } body:not(.touring) #reign .years, body:not(.touring) #reign .dots { display:none; } body:not(.touring) #reign .here { height:28px; } .touring .axis .periods i { font-size:10px; } .touring #reign { max-width:none; right:12px; }
     #tour { left:12px; right:12px; bottom:12px; } .touring #left { bottom:86px; } .touring #credit { display:none; }
     #title p { display:none; } #title { padding:6px 10px; } #title h1 { font-size:14px; }
     #layers button { padding:7px 9px; }
@@ -161,7 +163,7 @@ const HOME_FIT = { padding: innerWidth > 700 ? { left: 240, right: 200, top: 20,
 const map = new maplibregl.Map({
   container: 'map', attributionControl: false,
   bounds: HOME, fitBoundsOptions: HOME_FIT,
-  minZoom: 5, maxZoom: 13,
+  minZoom: 5, maxZoom: 15.5,
   style: {
     version: 8,
     sources: { land: { type: 'geojson', data: 'data/land.json' } },
@@ -373,46 +375,52 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
   const bindEvents = (box, fly) => box.querySelectorAll('[data-event]').forEach(b =>
     b.onclick = () => openEvent(history.events.find(e => e.id === b.dataset.event), fly));
 
-  // ---------- 地图标志：圆形徽章 ----------
-  const icons = [...new Set(landmarks.map(l => l.icon))];
-  const BADGE = { gov: '#f3e3b3', wonder: '#f6b8a0', nature: '#bfe8b0', edu: '#cfc4f7', industry: '#d5dbe3', power: '#ffe37a', port: '#a9dcf5' };
-  const SHIFT = [[0, 0], [0, -1], [1, 0], [-1, 0], [0, 1], [1, -1], [-1, -1], [1, 1], [-1, 1], [0, -1.8], [1.8, 0], [-1.8, 0], [0, 1.8]];
-  const badgeAtlas = (() => {
-    const c = Object.assign(document.createElement('canvas'), { width: 96 * icons.length, height: 96 }), g = c.getContext('2d');
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    icons.forEach((icon, i) => {
-      const x = i * 96 + 48;
-      g.beginPath(); g.arc(x, 48, 42, 0, 7); g.fillStyle = BADGE[landmarks.find(l => l.icon === icon).kind]; g.fill();
-      g.lineWidth = 6; g.strokeStyle = '#10151c'; g.stroke();
-      g.font = '46px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-      g.fillStyle = '#111'; g.fillText(icon, x, 51);
-    });
-    return c;
-  })();
-  const badgeMap = Object.fromEntries(icons.map((icon, i) => [icon, { x: i * 96, y: 0, width: 96, height: 96, mask: false }]));
-  // 缩小时只放重点；和名称、图钉或彼此相撞就挪到旁边，实在没地方才不放
-  const badgeSize = zoom => zoom >= TOWN_ZOOM ? 30 : 25;
+  // ---------- 地图标志：每个地点指定一张插画（data/landmarks.json 的 art → art/<名字>.svg） ----------
+  const artUrl = name => `art/${name}.svg`;
+  const arts = [...new Set(landmarks.map(l => l.art))], CELL = 256, COLS = 7;
+  const artMap = Object.fromEntries(arts.map((name, i) =>
+    [name, { x: i % COLS * CELL, y: Math.floor(i / COLS) * CELL, width: CELL, height: CELL, mask: false }]));
+  let artAtlas = null;   // 画好之前先不显示标志，不耽误地图打开
+  Promise.all(arts.map(name => new Promise(done => {
+    const img = new Image(CELL, CELL);
+    img.onload = () => done(img);
+    img.onerror = () => { console.warn('插画没有载入：' + name); done(null); };
+    img.src = artUrl(name);
+  }))).then(images => {
+    const c = Object.assign(document.createElement('canvas'), { width: COLS * CELL, height: Math.ceil(arts.length / COLS) * CELL }), g = c.getContext('2d');
+    images.forEach((img, i) => img && g.drawImage(img, artMap[arts[i]].x, artMap[arts[i]].y, CELL, CELL));
+    artAtlas = c;
+    render();
+  });
+  // 缩小时只放最有特色的；撞到名称、图钉或彼此就挪开一点，挪太远会放错地方，所以宁可等放大再出现
+  const SHIFT = [0, 13, 26, 40].flatMap(r => r
+    ? [[0, -1], [1, 0], [-1, 0], [0, 1], [.7, -.7], [-.7, -.7], [.7, .7], [-.7, .7]].map(([x, y]) => [x * r, y * r]) : [[0, 0]]);
+  const artSize = () => {
+    const z = map.getZoom(), base = innerWidth < 700 ? 42 : 52;
+    return Math.round(Math.min(120, base * 1.24 ** Math.max(0, z - 7.4)));
+  };
   function badges(points) {
-    const zoom = map.getZoom(), focus = state.pin?.county, size = badgeSize(zoom);
-    const names = focus ? townLabels.filter(d => d.county === focus) : zoom >= TOWN_ZOOM ? uncrowded(townLabels, 42) : countyLabels;
-    const taken = [
-      ...names.map(d => { const q = map.project(d.position), [a, b] = NUDGE[d.text] || [0, 0]; return [q.x + a, q.y + b, 22 + size / 2, 7 + size / 2]; }),
-      ...points.map(d => { const q = map.project(d.position); return [q.x, q.y, 5 + size / 2, 5 + size / 2]; })
-    ];
-    const tier = focus || zoom >= TOWN_ZOOM ? 3 : zoom >= 7.6 ? 2 : 1;
+    const zoom = map.getZoom(), focus = state.pin?.county, near = zoom >= TOWN_ZOOM, size = artSize();
+    const names = (focus ? townLabels.filter(d => d.county === focus) : near ? uncrowded(townLabels, 42) : countyLabels).map(d => {
+      const q = map.project(d.position), [a, b] = NUDGE[d.text] || [0, 0];
+      return [q.x + a, q.y + b, 20 + size * .42, 6 + size * .32];
+    });
+    const dots = points.map(d => { const q = map.project(d.position); return [q.x, q.y, 4 + size * .4, 4 + size * .3]; });
+    const placed = [], tier = focus || near ? 3 : zoom >= 7.9 ? 2 : 1;
     return landmarks.filter(l => l.tier <= tier && state.kinds.has(l.kind) && (!focus || l.town.startsWith(focus))).flatMap(l => {
       const { x, y } = map.project([l.lng, l.lat]);
-      const free = SHIFT.map(([a, b]) => [a * size, b * size]).find(([dx, dy]) =>
-        !taken.some(([a, b, w, h]) => Math.abs(a - x - dx) < w && Math.abs(b - y - dy) < h));
-      if (!free) return [];
-      taken.push([x + free[0], y + free[1], size, size]);
-      return [{ ...l, shift: free }];
+      const fit = (...blocks) => SHIFT.find(([dx, dy]) => Math.hypot(dx, dy) < (near ? 27 : 41) &&
+        !blocks.flat().some(([a, b, w, h]) => Math.abs(a - x - dx) < w && Math.abs(b - y - dy) < h));
+      const shift = fit(names, dots, placed) || fit(names, placed) || (near && fit(placed));
+      if (!shift) return [];
+      placed.push([x + shift[0], y + shift[1], size * .8, size * .62]);
+      return [{ ...l, shift }];
     });
   }
   function openLandmark(l) {
     state.pin = state.event = null;
     $('events').classList.add('closed');
-    card(`<h3>${l.icon} ${esc(l.name)}</h3><div class="note">${esc(kinds.find(k => k.id === l.kind).name)} · ${esc(l.town)}${l.approx ? ' · 大致位置' : ''}</div>
+    card(`<img class="art" src="${artUrl(l.art)}" alt=""><h3>${esc(l.name)}</h3><div class="note">${esc(kinds.find(k => k.id === l.kind).name)} · ${esc(l.town)}${l.approx ? ' · 大致位置' : ''}</div>
       ${l.note ? `<p>${esc(l.note)}</p>` : ''}<p><a href="${esc(l.url)}" target="_blank" rel="noopener">维基百科</a></p>`);
     drawEvents();
     render();
@@ -459,11 +467,11 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
         pin && pin.id !== focus && lines('selected-back', outline(pin), [0, 0, 0], 7),
         pin && pin.id !== focus && lines('selected', outline(pin), [255, 214, 110], 4),
         ...(tour ? railLayers() : []),
-        ...nameLayers(near, byTown),
-        !tour && new deck.IconLayer({
-          id: 'badges', data: badges(points), getPosition: l => [l.lng, l.lat], getIcon: l => l.icon, sizeUnits: 'pixels',
-          getSize: badgeSize(map.getZoom()), getPixelOffset: l => l.shift, iconAtlas: badgeAtlas, iconMapping: badgeMap, pickable: true, updateTriggers: { getSize: map.getZoom() >= TOWN_ZOOM }
+        !tour && artAtlas && new deck.IconLayer({   // 压在名称和图钉下面，不挡字
+          id: 'badges', data: badges(points), getPosition: l => [l.lng, l.lat], getIcon: l => l.art, sizeUnits: 'pixels',
+          getSize: artSize(), getPixelOffset: l => l.shift, iconAtlas: artAtlas, iconMapping: artMap, pickable: true, updateTriggers: { getSize: artSize() }
         }),
+        ...nameLayers(near, byTown),
         new deck.ScatterplotLayer({
           id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
           getRadius: d => d.e === state.event ? 9 : 6, getLineColor: [0, 0, 0], getLineWidth: 2, pickable: true,
@@ -637,7 +645,7 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
     tip.style.display = object ? 'block' : 'none';
     if (!object) return;
     if (layer.id === 'badges') {
-      tip.innerHTML = `<h3>${object.icon} ${esc(object.name)}</h3><div class="note">${esc(object.note)}</div>`;
+      tip.innerHTML = `<h3>${esc(object.name)}</h3><div class="note">${esc(object.note)}</div>`;
     } else if (layer.id === 'events') {
       tip.innerHTML = `<h3>${esc(object.e.title)}</h3><div>${esc(object.e.date)} · ${esc(object.place)}</div>`
         + (n => n > 1 ? `<div class="city">重叠 ${n} 件，点击查看</div>` : '')(stacked(object).length);
@@ -792,7 +800,7 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
     cache = new Map();
     document.querySelectorAll('#layers button').forEach(b => b.setAttribute('aria-pressed', b.dataset.layer === state.layer));
     $('legend').innerHTML = legend() + `<div class="kinds"><span class="note">地图标志</span>${kinds.map(k =>
-      `<button data-kind="${k.id}" aria-pressed="${state.kinds.has(k.id)}" title="${esc(k.name)}" aria-label="${esc(k.name)}">${k.icon}<span>${esc(k.name)}</span></button>`).join('')}</div>`;
+      `<button data-kind="${k.id}" aria-pressed="${state.kinds.has(k.id)}" title="${esc(k.name)}" aria-label="${esc(k.name)}"><img src="${artUrl(k.art)}" alt=""><span>${esc(k.name)}</span></button>`).join('')}</div>`;
     document.querySelectorAll('#legend [data-kind]').forEach(b => b.onclick = () => {
       state.kinds.delete(b.dataset.kind) || state.kinds.add(b.dataset.kind);
       update();
@@ -817,7 +825,7 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
   $('stat').textContent = `${counties.size} 县市 · ${towns.size} 乡镇市区 · ${fmt(districts.towns.reduce((a, t) => a + t.pop, 0))} 人（2021）`;
   $('credit').lastElementChild.innerHTML = Object.values(meta.sources).map(s =>
       `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>（${esc(s.version)}${s.credit ? '；' + esc(s.credit) : ''}）`).join('、')
-    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。周边陆地轮廓：Natural Earth。历史事件与地图标志为人工整理，出处见各条目。';
+    + '。政府资料依<a href="https://data.gov.tw/license" target="_blank" rel="noopener">政府資料開放授權條款第1版</a>使用。周边陆地轮廓：Natural Earth。历史事件与地图标志为人工整理，标志是示意插画，出处见各条目。';
   if (innerWidth <= 700) $('events').classList.add('closed');
   drawEvents();
   update();

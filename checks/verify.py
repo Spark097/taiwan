@@ -125,5 +125,8 @@ def gap(p):   # 离写明的乡镇多远（公尺）；港口、海上景点容�
 off = [f"{p['name']} {gap(p):.0f} m" for p in lm if gap(p) > (1500 if p["kind"] in ("port", "nature", "power") else 100)]
 check("地图标志都落在写明的乡镇", not off, f"{len(lm)} 个；不符 {off}")
 
+lost = sorted({p["art"] for p in lm if not (ROOT / f"web/art/{p['art']}.svg").exists()})
+check("每个地图标志都有插画", not lost, f"{len({p['art'] for p in lm})} 张；缺 {lost}")
+
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))
