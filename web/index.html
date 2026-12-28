@@ -132,7 +132,7 @@
 <script type="module">
 import * as maplibregl from './vendor/maplibre-gl.mjs';
 
-const TERRAIN = { plain:['平原','#199e70'], hill:['丘陵','#c98500'], mountain:['山地','#9085e9'] };
+const TERRAIN = { plain:['平原','#a3c665'], hill:['丘陵','#6a9f4e'], mountain:['山地','#456f4c'] };
 // 单一色相，暗底上由暗到亮
 const BLUE = ['#1757ac','#2370cd','#338ced','#6aabf1','#9dc8f7','#cce3fd'];
 const ORANGE = ['#743509','#a34a0c','#d0621a','#ec8644','#f6b184','#fddcc6'];
@@ -163,7 +163,7 @@ const HOME_FIT = { padding: innerWidth > 700 ? { left: 240, right: 200, top: 20,
 const map = new maplibregl.Map({
   container: 'map', attributionControl: false,
   bounds: HOME, fitBoundsOptions: HOME_FIT,
-  minZoom: 5, maxZoom: 15.5,
+  minZoom: 5, maxZoom: 13.5,
   style: {
     version: 8,
     sources: { land: { type: 'geojson', data: 'data/land.json' } },
@@ -375,46 +375,77 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
   const bindEvents = (box, fly) => box.querySelectorAll('[data-event]').forEach(b =>
     b.onclick = () => openEvent(history.events.find(e => e.id === b.dataset.event), fly));
 
-  // ---------- 地图标志：每个地点指定一张插画（data/landmarks.json 的 art → art/<名字>.svg） ----------
+  // ---------- 插画：都绑在格子上，尺寸按公里算，跟着地图一起缩放 ----------
   const artUrl = name => `art/${name}.svg`;
-  const arts = [...new Set(landmarks.map(l => l.art))], CELL = 256, COLS = 7;
-  const artMap = Object.fromEntries(arts.map((name, i) =>
-    [name, { x: i % COLS * CELL, y: Math.floor(i / COLS) * CELL, width: CELL, height: CELL, mask: false }]));
-  let artAtlas = null;   // 画好之前先不显示标志，不耽误地图打开
-  Promise.all(arts.map(name => new Promise(done => {
-    const img = new Image(CELL, CELL);
-    img.onload = () => done(img);
-    img.onerror = () => { console.warn('插画没有载入：' + name); done(null); };
-    img.src = artUrl(name);
-  }))).then(images => {
-    const c = Object.assign(document.createElement('canvas'), { width: COLS * CELL, height: Math.ceil(arts.length / COLS) * CELL }), g = c.getContext('2d');
-    images.forEach((img, i) => img && g.drawImage(img, artMap[arts[i]].x, artMap[arts[i]].y, CELL, CELL));
-    artAtlas = c;
-    render();
-  });
-  // 缩小时只放最有特色的；撞到名称、图钉或彼此就挪开一点，挪太远会放错地方，所以宁可等放大再出现
-  const SHIFT = [0, 13, 26, 40].flatMap(r => r
-    ? [[0, -1], [1, 0], [-1, 0], [0, 1], [.7, -.7], [-.7, -.7], [.7, .7], [-.7, .7]].map(([x, y]) => [x * r, y * r]) : [[0, 0]]);
-  const artSize = () => {
-    const z = map.getZoom(), base = innerWidth < 700 ? 42 : 52;
-    return Math.round(Math.min(120, base * 1.24 ** Math.max(0, z - 7.4)));
-  };
-  function badges(points) {
-    const zoom = map.getZoom(), focus = state.pin?.county, near = zoom >= TOWN_ZOOM, size = artSize();
-    const names = (focus ? townLabels.filter(d => d.county === focus) : near ? uncrowded(townLabels, 42) : countyLabels).map(d => {
-      const q = map.project(d.position), [a, b] = NUDGE[d.text] || [0, 0];
-      return [q.x + a, q.y + b, 20 + size * .42, 6 + size * .32];
+  // 把一组 SVG 拼成一张大图；画好之前先不显示，不耽误地图打开
+  function atlas(names, cell, cols) {
+    const out = { image: null, map: Object.fromEntries(names.map((name, i) =>
+      [name, { x: i % cols * cell, y: Math.floor(i / cols) * cell, width: cell, height: cell, mask: false }])) };
+    Promise.all(names.map(name => new Promise(done => {
+      const img = new Image(cell, cell);
+      img.onload = () => done(img);
+      img.onerror = () => { console.warn('插画没有载入：' + name); done(null); };
+      img.src = artUrl(name);
+    }))).then(images => {
+      const c = Object.assign(document.createElement('canvas'), { width: cols * cell, height: Math.ceil(names.length / cols) * cell }), g = c.getContext('2d');
+      images.forEach((img, i) => img && g.drawImage(img, out.map[names[i]].x, out.map[names[i]].y, cell, cell));
+      out.image = c;
+      render();
     });
-    const dots = points.map(d => { const q = map.project(d.position); return [q.x, q.y, 4 + size * .4, 4 + size * .3]; });
-    const placed = [], tier = focus || near ? 3 : zoom >= 7.9 ? 2 : 1;
-    return landmarks.filter(l => l.tier <= tier && state.kinds.has(l.kind) && (!focus || l.town.startsWith(focus))).flatMap(l => {
-      const { x, y } = map.project([l.lng, l.lat]);
-      const fit = (...blocks) => SHIFT.find(([dx, dy]) => Math.hypot(dx, dy) < (near ? 27 : 41) &&
-        !blocks.flat().some(([a, b, w, h]) => Math.abs(a - x - dx) < w && Math.abs(b - y - dy) < h));
-      const shift = fit(names, dots, placed) || fit(names, placed) || (near && fit(placed));
-      if (!shift) return [];
-      placed.push([x + shift[0], y + shift[1], size * .8, size * .62]);
-      return [{ ...l, shift }];
+    return out;
+  }
+  const KM = 111320, metersPerPixel = () => 156543.03 / 2 * Math.cos(map.getCenter().lat * Math.PI / 180) / 2 ** map.getZoom();
+  const byNorth = (a, b) => b.at[1] - a.at[1];   // 由北往南画，南边的压在北边上面
+
+  // 地标：固定在所在格子的正中；同一格有好几个时，在格内分位置摆
+  const HEX_M = 2600, SLOTS = {
+    1: [[0, 0, .94]], 2: [[-.2, -.17, .6], [.2, .17, .6]],
+    6: [[-.2, -.3, .42], [.22, -.3, .42], [-.23, 0, .42], [.21, 0, .42], [-.2, .3, .42], [.22, .3, .42]]
+  };
+  const cellOf = l => h3.latLngToCell(l.lat, l.lng, 7), housed = new Map();
+  for (const l of landmarks) housed.set(cellOf(l), [...(housed.get(cellOf(l)) || []), l]);
+  for (const [cell, list] of housed) {
+    const [lat, lng] = h3.cellToLatLng(cell), slots = SLOTS[Object.keys(SLOTS).find(n => n >= list.length)];
+    list.forEach((l, i) => {
+      const [x, y, size] = slots[i];
+      Object.assign(l, { lead: !i, center: [lng, lat], size: size * HEX_M, at: [lng + x * HEX_M / KM / Math.cos(lat * Math.PI / 180), lat - y * HEX_M / KM] });
+    });
+  }
+  const landmarkArt = atlas([...new Set(landmarks.map(l => l.art))], 384, 7);
+  // 缩小时格子只有几个像素，地标保持看得清的最小尺寸，但仍钉在自己的格子上；挤在一起时先放重点的
+  function badgeLayer() {
+    const focus = state.pin?.county, mpp = metersPerPixel(), least = innerWidth < 700 ? 40 : 48, far = HEX_M / mpp < least;
+    const shown = landmarks.filter(l => state.kinds.has(l.kind) && (!focus || l.town.startsWith(focus)));
+    const placed = [], tier = focus ? 3 : map.getZoom() < 7.9 ? 1 : map.getZoom() < 8.8 ? 2 : 3;
+    const data = !far ? shown : shown.filter(l => {
+      if (l.tier > tier) return false;
+      if (!l.lead && shown.some(o => o.lead && o.center[0] === l.center[0] && o.center[1] === l.center[1])) return false;
+      const { x, y } = map.project(l.center);
+      if (placed.some(([a, b]) => Math.abs(a - x) < least * .78 && Math.abs(b - y) < least * .6)) return false;
+      return placed.push([x, y]);
+    });
+    return new deck.IconLayer({
+      id: 'badges', data: data.sort(byNorth), getPosition: l => far ? l.center : l.at, getIcon: l => l.art, sizeUnits: 'meters', getSize: l => far ? HEX_M : l.size,
+      sizeMinPixels: far ? least : 0, iconAtlas: landmarkArt.image, iconMapping: landmarkArt.map, pickable: true, updateTriggers: { getPosition: far, getSize: far }
+    });
+  }
+
+  // 格子画面：按每格的地形、海拔、人口选图（data 里的真实数值），同类有几张轮着用
+  const SCENE_ZOOM = 9.5, VARIANTS = { city: 3, town: 3, village: 2, field: 3, hamlet: 2, forest: 3, ridge: 3, peak: 3 };
+  const sceneOf = h => h.pop > 15000 ? 'city' : h.pop > 3500 ? 'town'
+    : h.terrain === 'plain' ? h.pop > 500 ? 'village' : 'field'
+    : h.terrain === 'hill' ? h.pop > 500 ? 'hamlet' : 'forest' : h.elev >= 2600 ? 'peak' : 'ridge';
+  const inScene = () => state.layer === 'terrain' && !state.tour && map.getZoom() >= SCENE_ZOOM;
+  let sceneArt, scenes;
+  function sceneLayer() {
+    sceneArt ||= atlas(Object.entries(VARIANTS).flatMap(([k, n]) => [...Array(n)].map((_, i) => `cell/${k}-${i + 1}`)), 320, 6);   // 用到才下载
+    scenes ||= hexes.filter(h => h.terrain && !housed.has(h.h3)).map(h => {
+      const kind = sceneOf(h), [lat, lng] = h3.cellToLatLng(h.h3), spin = [...h.h3].reduce((n, c) => (n * 31 + c.charCodeAt()) % 9973, 7);
+      return { at: [lng, lat], art: `cell/${kind}-${spin % VARIANTS[kind] + 1}` };
+    }).sort(byNorth);
+    return sceneArt.image && new deck.IconLayer({
+      id: 'scene', data: scenes, getPosition: d => d.at, getIcon: d => d.art, sizeUnits: 'meters', getSize: 2900 * 320 / 256,
+      iconAtlas: sceneArt.image, iconMapping: sceneArt.map, pickable: false
     });
   }
   function openLandmark(l) {
@@ -458,6 +489,7 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
           autoHighlight: byHex && !tour, highlightColor: [255, 255, 255, 90],
           updateTriggers: { getFillColor: version, getLineColor: version }
         }),
+        inScene() && sceneLayer(),
         // 选中后只画所在县市的区界，其他县市的收起来
         unit() !== 'county' && !tour && lines('town-border', focus ? townEdgesOf.get(focus) || [] : townEdges, [0, 0, 0], focus || near ? 2.4 : 0.9),
         lines('county-border', countyEdges, [0, 0, 0, focus || tour ? 150 : 255], focus || tour ? 2 : near ? 6 : 3.4),
@@ -467,10 +499,7 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
         pin && pin.id !== focus && lines('selected-back', outline(pin), [0, 0, 0], 7),
         pin && pin.id !== focus && lines('selected', outline(pin), [255, 214, 110], 4),
         ...(tour ? railLayers() : []),
-        !tour && artAtlas && new deck.IconLayer({   // 压在名称和图钉下面，不挡字
-          id: 'badges', data: badges(points), getPosition: l => [l.lng, l.lat], getIcon: l => l.art, sizeUnits: 'pixels',
-          getSize: artSize(), getPixelOffset: l => l.shift, iconAtlas: artAtlas, iconMapping: artMap, pickable: true, updateTriggers: { getSize: artSize() }
-        }),
+        !tour && landmarkArt.image && badgeLayer(),   // 压在名称和图钉下面，不挡字
         ...nameLayers(near, byTown),
         new deck.ScatterplotLayer({
           id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
@@ -792,7 +821,8 @@ function start({ meta, hexes }, elections, districts, history, { kinds, landmark
     const rule = { plain: '其余', hill: '200–1000 m 或坡度 > 8°', mountain: '> 1000 m' };
     return '<h2>地形（按格子）</h2>' + Object.entries(TERRAIN).map(([k, [name, c]]) =>
       `<div class="row"><span class="sw" style="background:${c}"></span>${name}（${hexes.filter(h => h.terrain === k).length.toLocaleString()} 格）</div>
-       <div class="note" style="margin:0 0 4px 22px">${rule[k]}</div>`).join('');
+       <div class="note" style="margin:0 0 4px 22px">${rule[k]}</div>`).join('')
+      + '<div class="note">放大后每格会显示画面：依该格的海拔、坡度和人口选图，是示意，不是实景</div>';
   }
 
   function update() {
