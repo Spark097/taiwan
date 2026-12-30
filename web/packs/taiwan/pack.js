@@ -327,12 +327,28 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     <div class="years">${[1895, 1920, 1945, 1970, 2000].map(y => `<i style="left:${along(y + '-01-01')}%">${y}</i>`).join('')}<i style="left:100%">今</i></div>
     <div class="here" style="left:${day === '9999' ? 100 : along(day)}%"></div></div>`;
   let reign = '';
+  const PAWN = (c, x, base, h) => `<g transform="translate(${(x - h * .375).toFixed(1)} ${(base - h * .97).toFixed(1)}) scale(${(h / 32).toFixed(3)})" fill="${c}" stroke="#10151c" stroke-width="1.8"><path d="M12 2a6 6 0 0 1 4 10.5c0 5 2 8 4 11H4c2-3 4-6 4-11A6 6 0 0 1 12 2z"/><rect x="2.5" y="23" width="19" height="7" rx="2"/></g>`;
+  // 顶部的两颗棋子：总统府按执政党上色；立法院按过半的党上色，没有一党过半就按席次切成几条（国民党在左、民进党在右）
+  const seatPawn = parts => {
+    let at = 0;
+    const stops = parts.map(([c, w]) => `<stop offset="${at}" stop-color="${c}"/><stop offset="${at += w}" stop-color="${c}"/>`).join(''), id = 'pawn' + parts.map(([c, w]) => c.slice(1) + Math.round(w * 1000)).join('-');
+    return `<svg class="pawn" viewBox="0 0 24 32" width="24" height="32" aria-hidden="true"><defs><linearGradient id="${id}">${stops}</linearGradient></defs>${PAWN(`url(#${id})`, 12, 31, 30)}</svg>`;
+  };
+  function legSeat(l) {
+    const colorOf = k => PARTY[k]?.[1] || OTHER[1], nameOf = k => PARTY[k]?.[0] || k;
+    if (!l.seats) return `<span class="seat" title="${esc(l.note)}">${seatPawn([[colorOf(l.majority), 1]])}立法院 <b>${nameOf(l.majority)}</b> <span class="when">${esc(l.term)}，没有全面改选</span></span>`;
+    const rest = l.total - Object.values(l.seats).reduce((a, b) => a + b, 0), named = Object.entries(l.seats).filter(([k]) => PARTY[k]);
+    const other = l.total - named.reduce((a, [, n]) => a + n, 0), top = Object.entries(l.seats).find(([, n]) => n > l.total / 2);
+    const order = [...named.filter(([k]) => k === KMT), ...named.filter(([k]) => k !== KMT && k !== DPP), ...(other ? [['', other]] : []), ...named.filter(([k]) => k === DPP)];
+    const say = Object.entries(l.seats).map(([k, n]) => `${nameOf(k)} ${n}`).concat(rest ? [`无党籍及其他 ${rest}`] : []).join('、');
+    return `<span class="seat" title="${esc(`立法院${l.term}，共 ${l.total} 席：${say}`)}" aria-label="${esc(`立法院${l.term}，共 ${l.total} 席：${say}`)}">${seatPawn(top ? [[colorOf(top[0]), 1]] : order.map(([k, n]) => [k ? colorOf(k) : OTHER[1], n / l.total]))}立法院 <b>${top ? `${nameOf(top[0])}过半` : '没有一党过半'}</b> <span class="when seats">${top ? `${top[1]} / ${l.total} 席` : order.map(([k, n]) => `${k ? nameOf(k) : '其他'} ${n}`).join(' · ')}</span></span>`;
+  }
   function drawReign() {
     const e = state.tour ? state.tour.list[state.tour.i] : state.event, day = e ? e.at : '9999';
-    const p = asOf(history.periods, day), x = asOf(history.rulers, day);
+    const p = asOf(history.periods, day), x = asOf(history.rulers, day), l = asOf(history.legislatures, day);
     const html = `<div class="row"><span class="when">${e ? `${e.year} 年当时` : '现在'}</span><span><b>${esc(p.name)}</b> <span class="when">${esc(p.span)}</span></span>
-      <span><span class="sw" style="background:${rulerColor(x)}"></span>执政 <b>${esc(rulingParty(x))}</b></span>
-      <span>${esc(x.role)} <b>${esc(x.name)}</b> <span class="when">${esc(x.span)}</span></span></div>${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}${axis(day, p)}`;
+      <span class="seat" title="${esc(`${x.party ? '总统府' : '总督府'}：${rulingParty(x)}`)}">${seatPawn([[rulerColor(x), 1]])}${x.party ? '总统府' : '总督府'} <b>${esc(rulingParty(x))}</b> <span class="when">${esc(x.role)} ${esc(x.name)} ${esc(x.span)}</span></span>
+      ${l ? legSeat(l) : ''}</div>${x.note ? `<div class="note">${esc(x.note)}</div>` : ''}${axis(day, p)}`;
     if (html !== reign) $('era').innerHTML = reign = html;
   }
   const eraName = Object.fromEntries(history.eras.map(e => [e.id, e.name]));
@@ -954,7 +970,6 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   }
 
   // 拔河：整条绳是全部选票，蓝在左、绿在右，其他人里票最多的站中间，再其余的合成深灰一段
-  const PAWN = (c, x, base, h) => `<g transform="translate(${(x - h * .375).toFixed(1)} ${(base - h * .97).toFixed(1)}) scale(${(h / 32).toFixed(3)})" fill="${c}" stroke="#10151c" stroke-width="1.8"><path d="M12 2a6 6 0 0 1 4 10.5c0 5 2 8 4 11H4c2-3 4-6 4-11A6 6 0 0 1 12 2z"/><rect x="2.5" y="23" width="19" height="7" rx="2"/></g>`;
   const thirdOf = t => t.rows.find(v => !BIG.includes(v.c.party));
   function rope(t, bare) {
     const sum = p => t.rows.filter(v => v.c.party === p).reduce((a, v) => a + v.share, 0);

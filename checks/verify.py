@@ -118,6 +118,11 @@ days = [e["at"] for e in ev["events"]]
 check("每件事都查得到当时的时代和执政者", all(x == sorted(x) and x[0] <= min(days) for x in starts)
       and all(len(a) == 10 and int(a[:4]) == e["year"] for a, e in zip(days, ev["events"])), f"{len(ev['rulers'])} 任")
 
+leg = ev["legislatures"]
+check("立法院各届席次：按时间排，各党加起来不超过总席次，都有出处", [x["from"] for x in leg] == sorted(x["from"] for x in leg)
+      and all(sum(x["seats"].values()) <= x["total"] for x in leg if "seats" in x) and all(x["source"].startswith("https://") for x in leg)
+      and all(("seats" in x) != ("majority" in x) for x in leg), f"{len(leg)} 届")
+
 # 8 历届选举：每个政党得票与中选会县市资料相同，乡镇、县市两级加总一致
 past = json.loads((ROOT / "web/packs/taiwan/data/history.json").read_text(encoding="utf-8"))
 top = pd.read_csv(ROOT / "raw/D6_election/history_county.csv", keep_default_na=False)

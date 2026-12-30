@@ -116,6 +116,9 @@ const checks = {
   async 零件() {
     const p = await open(desk);
     ok(await state(p, 'token') === 'pull', '默认应是箭头');
+    // 顶部两颗棋子：现在是民进党执政、立法院没有一党过半，悬停写各党席次
+    const seats = await p.$$eval('#era .seat', x => x.map(e => e.innerText + '|' + e.title));
+    ok(seats.length === 2 && /总统府 民进党/.test(seats[0]) && /立法院 没有一党过半/.test(seats[1]) && /国民党 52、民进党 51、民众党 8/.test(seats[1]), '顶部的总统府、立法院棋子不对：' + seats.join(' / '));
     await shot(p, 'pull-island');
     // 箭头另算一遍：中线 = 原本，箭头指向的方向和字都要和「这次 − 原本」同号
     const wrong = await p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().find(l => l.id === 'tokens-pull').props.data.filter(t => {
