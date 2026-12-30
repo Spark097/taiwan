@@ -87,13 +87,24 @@ const checks = {
     // 没有选区时点空白，不能报错
     await p.mouse.click(420, 820);
     await fly(p, TAIPEI, 10.8);
-    for (const [token, name] of [['pull', '箭头'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['mark', '标志'], ['', '事件']]) {
+    for (const [token, name] of [['pull', '箭头'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['pop', '人口'], ['mark', '标志'], ['', '事件']]) {
       await pick(p, 'token', token);
       await p.waitForTimeout(900);
       ok((await state(p, 'token') || '') === token, name + '没有切换成功');
       await clean(p, name);
       await shot(p, 'taipei-' + (token || 'event'));
     }
+    // 高楼：全岛只画人多的区，层数和另算的一致
+    await pick(p, 'token', 'pop');
+    const towers = () => p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().find(l => l.id === 'towers').props.data.map(t => [t.id || t.county + (t.town || ''), t.floors]));
+    const height = Object.fromEntries(towns.map(t => [t.county + t.town, Math.max(1, Math.round(t.pop / 25000))]));
+    await p.waitForTimeout(500);
+    const every = await towers();
+    ok(every.length === towns.length && every.every(([id, n]) => n === height[id]), '放大后高楼应每区一栋，层数和人口一致');
+    await fly(p, [121, 23.7], 6.6);
+    const few = await towers();
+    ok(few.length >= 15 && few.length < 80 && few.every(([id, n]) => n >= 4 && n === height[id]), '全岛画面的高楼数不对：' + few.length);
+    await shot(p, 'pop-island');
     await pick(p, 'token', 'pull');
     await fly(p, RENAI, 9.6);
     await p.mouse.move(...await point(p, RENAI));

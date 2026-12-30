@@ -78,7 +78,7 @@ checks/ui_test.mjs      开浏览器走一遍
 
 互斥规则：
 
-- `state.token` 决定叠什么：`pull` `fort` `age` `coin` 是区标识（只在选举图上），`mark` 是地图标志，空的是历史事件
+- `state.token` 决定叠什么：`pull` `fort` `age` `coin` `pop` 是区标识（只在选举图上），`mark` 是地图标志，空的是历史事件
 - 打开事件面板会换成事件，收起再换回来（`resume` 记住原来的）
 - 坐火车时（`state.tour`）底色变素，只留事件和铁轨
 - 选中一个区后（`state.pin`），只标它所在的县市

@@ -173,7 +173,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   }
 
   // ---------- 区标识：年龄、所得、票仓，各用一个徽章表示 ----------
-  const KEY_OF = { pull: '箭头', fort: '票仓', age: '年龄', coin: '所得' }, TOKEN = { ...KEY_OF, mark: '标志' };
+  const KEY_OF = { pull: '箭头', fort: '票仓', age: '年龄', coin: '所得', pop: '人口' }, TOKEN = { ...KEY_OF, mark: '标志' };
   const GEN = [['young', '青年', 20, 40], ['middle', '中年', 40, 60], ['old', '老年', 60, 200]], LEVEL = ['低', '偏低', '中等', '偏高', '高'];
   const [KMT, DPP] = ['中國國民黨', '民主進步黨'];
   // 这场选举当时的年龄资料；同一天的选举共用一份，2018 年以前没有
@@ -456,6 +456,50 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       getPixelOffset: t => [t.nudge[0], t.nudge[1] + t.lift], iconAtlas: pulls.image, iconMapping: pulls.map, pickable: true
     });
   }
+  // 人口高楼：全台同一栋楼，只有高度不同；乡镇市区每 2.5 万人一层，县市每 20 万人一层，最少一层
+  const FLOOR = { town: 25000, county: 200000 }, TOP_FLOOR = 24, TOWER_W = 44, TOWER_H = TOP_FLOOR * 6 + 23;
+  const floors = (u, pop) => Math.min(TOP_FLOOR, Math.max(1, Math.round(pop / FLOOR[u])));
+  function towerArt(n) {
+    const K = '#2a211c', w = 17, d = w / 2, h = n * 6 + 4, x = 22, y = TOWER_H - 2, pane = (q, k, c) => `<path d="M${x + w * q} ${y - 3 - k * 6 - w * q * .5}l${w * .28} ${-w * .14}v-3.500l${-w * .28} ${w * .14}z" fill="${c}"/><path d="M${x - w * q} ${y - 3 - k * 6 - w * q * .5}l${-w * .28} ${-w * .14}v-3.500l${w * .28} ${w * .14}z" fill="#ffd98a"/>`;
+    return `<path d="M${x - w} ${y - d}V${y - d - h}L${x} ${y - h}V${y}Z" fill="#a89a87"/><path d="M${x + w} ${y - d}V${y - d - h}L${x} ${y - h}V${y}Z" fill="#f6efe2"/><path d="M${x - w} ${y - d - h}L${x} ${y - w - h}L${x + w} ${y - d - h}L${x} ${y - h}Z" fill="#b5563a"/>`
+      + Array.from({ length: n }, (_, k) => pane(.14, k, k ? '#4b4038' : '#8f3f29') + pane(.56, k, '#4b4038')).join('')
+      + `<path d="M${x - w} ${y - d}V${y - d - h}L${x} ${y - w - h}L${x + w} ${y - d - h}V${y - d}L${x} ${y}ZM${x - w} ${y - d - h}L${x} ${y - h}L${x + w} ${y - d - h}M${x} ${y - h}V${y}" fill="none" stroke="${K}" stroke-width="2.4" stroke-linejoin="round"/>`;
+  }
+  let towers;
+  function towerLayer(near) {
+    if (!towers) {
+      towers = { map: {} };
+      const W = TOWER_W * 2, H = TOWER_H * 2, img = new Image();
+      img.onload = () => {
+        const c = Object.assign(document.createElement('canvas'), { width: W * TOP_FLOOR, height: H });
+        c.getContext('2d').drawImage(img, 0, 0);
+        towers.image = c;
+        render();
+      };
+      img.onerror = () => console.warn('高楼没有画出来');
+      img.src = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * TOP_FLOOR}" height="${H}">${Array.from({ length: TOP_FLOOR }, (_, i) => {
+        towers.map[i + 1] = { x: i * W, y: 0, width: W, height: H, anchorY: H - 4, mask: false };
+        return `<svg x="${i * W}" width="${W}" height="${H}" viewBox="0 0 ${TOWER_W} ${TOWER_H}">${towerArt(i + 1)}</svg>`;
+      }).join('')}</svg>`);
+    }
+    // 看全岛时楼脚站在区中间，放大后站在区名上面；楼宽跟着格子走
+    const u = tokenUnit(), focus = state.pin?.county, all = u === 'town' && !near && !focus, foot = all ? 3 : -8, shift = d => u === 'county' && NUDGE[d.county] || [0, 0];
+    const wide = Math.max(u === 'county' ? phone.matches ? 15 : 24 : all ? 12 : 9, .5 * HEX_M / metersPerPixel());
+    let list = (u === 'county' ? countyLabels : townLabels).filter(d => !focus || u === 'county' || d.county === focus)
+        .map(d => ({ d, county: d.county, town: u === 'county' ? undefined : d.text, pop: popOf(u, d), floors: floors(u, popOf(u, d)) }));
+    if (all) {   // 看全岛时只画 10 万人以上的区，人多的先放，挤不下的放大再看
+      const kept = [];
+      list = list.filter(t => t.pop >= 1e5).sort((a, b) => b.pop - a.pop).filter(t => {
+        const { x, y } = map.project(t.d.position);
+        return kept.every(k => Math.abs(k.x - x) > wide * .85 || Math.abs(k.y - y) > 26) && kept.push({ x, y });
+      });
+    }
+    return towers.image && new deck.IconLayer({
+      id: 'towers', data: list.sort((a, b) => b.d.position[1] - a.d.position[1]),
+      getPosition: t => t.d.position, getIcon: t => t.floors, sizeUnits: 'pixels', getSize: TOWER_H / TOWER_W * wide,
+      getPixelOffset: t => [shift(t.d)[0], foot + shift(t.d)[1]], iconAtlas: towers.image, iconMapping: towers.map, pickable: true
+    });
+  }
   function tokenLayer(near) {
     if (state.token === 'pull') return pullLayer(near);
     if (!kitArt) {
@@ -500,6 +544,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       ${t(X(from), 114, '原本', 'middle', '#eef1f5')}${t(X(to), 114, '这次', 'middle', '#eef1f5')}<path d="M115 98v6" stroke="#a3adba"/></svg>
       <div class="note keep">原本 = ${base.map(e => e.year).join('、')} 总统${base.length > 1 ? '平均' : ''}；发黄光 = 越过中线；数字 = 这次蓝绿差几点</div>`;
   }
+  const popKey = u => `<div class="tower"><svg viewBox="0 0 132 ${TOWER_H}">${[1, 6, 22].map((n, i) => `<g transform="translate(${i * 44} 0)">${towerArt(n)}</g>`).join('')}</svg><span>楼越高，人越多<br><span class="note keep">${u === 'county' ? '每 20 万人一层' : '每 2.5 万人一层'}<br>（2021 年人口）</span></span></div>${u === 'county' || near() ? '' : '<div class="note keep">10 万人以下和挤不下的区，放大才画</div>'}`;
   function tokenLegend(u) {
     const at = agesFor(state.election), what = u === 'county' ? '县市' : '区', past = before(state.election), kit = state.token in KEY_OF;
     const empty = state.token === 'pull' ? !records(u).some(r => kitOf(u).get(r.id).pull) : state.token === 'age' ? !at : state.token === 'fort' && past.length < 3;
@@ -512,9 +557,9 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       + (elections[state.election].kind === 'president' ? '' : `<div class="note keep">和总统选举比，含候选人因素</div>`);
     const note = { pull: empty ? '这一场之前没有总统直选，没法比' : `有一党没人参选的${what}不画`, age: at ? '' : '官方年龄资料从 2018 年起，这一场没有',
       coin: `2021 年每户申报所得排名，每级两成`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前 ${past.length} 场，蓝绿各赢几成` }[state.token];
-    const more = kit && !empty && !near() && state.token !== 'age' ? `<div class="note keep">只标最突出的，放大看其他${what}</div>` : '';
+    const more = kit && !empty && !near() && state.token !== 'age' && state.token !== 'pop' ? `<div class="note keep">只标最突出的，放大看其他${what}</div>` : '';
     return `<div class="tokens"><div class="note keep">地图上叠什么</div>${seg('token', [...Object.entries(TOKEN), ['', '事件']], state.token || '')}`
-      + (!kit ? '' : `${empty ? '' : state.token === 'pull' ? pull() : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}${state.token === 'age' && at ? '<span><i class="none"></i>接近平常</span>' : ''}</div>`}`
+      + (!kit ? '' : `${empty ? '' : state.token === 'pull' ? pull() : state.token === 'pop' ? popKey(u) : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}${state.token === 'age' && at ? '<span><i class="none"></i>接近平常</span>' : ''}</div>`}`
         + (state.token === 'age' && at ? `<div class="usual">${ageBar('平常', kitOf(u).usual)}</div><div class="note keep">底色和徽章不一定有关</div>${youthVote(at)}` : '')
         + (note ? `<div class="note keep">${note}</div>` : '') + more) + '</div>';
   }
@@ -543,6 +588,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     // 一张图只叠一种符号：地图标志、区标识、历史事件三选一（由 stack 保证）
     const overlayOf = () => {
       if (marksOn()) return { id: 'marks', under: [landmarkArt.image && badgesFit() && badgeLayer()] };   // 压在边界线下面，看起来是格子的一部分
+      if (tokensOn() && state.token === 'pop') return { id: 'towers', mid: [towerLayer(near)] };   // 压在名称下面
       if (tokensOn()) return { id: 'kit', over: [tokenLayer(near), tokenNames(near)] };
       if (!eventsOn()) return null;
       const box = state.event && state.event.places.flatMap(p => outline({ id: p.cell, h3: p.cell }));   // 选中的事件：把它的各个格子框出来
@@ -736,7 +782,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   // ---------- 提示、卡片 ----------
   const dot = c => `<i style="display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:${partyOf(c)[1]}"></i>`;
   function hover({ object, layer, x, y }) {
-    const tip = $('tip'), over = object && ['hex', 'tokens', 'tokens-pull'].includes(layer.id) ? recordOf(object) : null;
+    const tip = $('tip'), over = object && ['hex', 'tokens', 'tokens-pull', 'towers'].includes(layer.id) ? recordOf(object) : null;
     if (over !== state.hover) {
       state.hover = over;
       if (unit() !== 'hex' && !state.tour) render();

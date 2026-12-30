@@ -57,3 +57,4 @@
   #legend .kinds button { width:30px; text-align:center; padding:0; } #legend .kinds button span { display:none; }
   #legend .opt, #legend .chart { display:none; } #legend .line i { width:42px; }
 }
+#legend .tower { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; line-height:1.4; } #legend .tower svg { width:46px; flex:none; }
