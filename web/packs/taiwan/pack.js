@@ -49,6 +49,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     type: null, thread: null,        // 事件类型 | 人物支线
     ref: 'ref2018-14', residual: false,   // 哪一案公投；是否只看和政党票的落差
     trend: null, base: null,         // 看哪个党的得票率增减、和哪一场比
+    since: 'last',                   // 箭头的原本：last 同类选举的上一场 | pres 之前最多 3 次总统选举平均
     token: 'pull',                   // 选举图上放什么：pull 箭头 | fort 票仓 | age 年龄 | coin 所得 | null 历史事件和地图标志
     kinds: new Set(kinds.map(k => k.id))   // 显示哪几类地图标志
   };
@@ -189,8 +190,10 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     }
     return n;
   }
-  // 箭头：中线 = 原本（之前最多 3 次总统选举的平均），箭头 = 这一场往哪边移了几点；正数往蓝（国民党），负数往绿（民进党）
-  const formerOf = key => series('president').filter(e => e.date < elections[key].date).slice(-3);
+  // 箭头：中线 = 原本（预设是同类选举的上一场，可改成之前最多 3 次总统选举的平均），箭头 = 这一场往哪边移了几点；正数往蓝（国民党），负数往绿（民进党）
+  const formerOf = key => state.since === 'pres' ? series('president').filter(e => e.date < elections[key].date).slice(-3)
+    : series(elections[key].kind).filter(e => e.date < elections[key].date).slice(-1);
+  const formerName = key => (list => !list.length ? '' : state.since === 'pres' ? `${list.map(e => e.year).join('、')} 总统${list.length > 1 ? '平均' : ''}` : `${list[0].year} ${KIND[list[0].kind]}`)(formerOf(key));
   const gap = (r, key) => { const a = shareOf(r, key, KMT), b = shareOf(r, key, DPP); return a && b ? (a - b) * 100 : null; };   // 有一党没人参选就没法比
   const lead = v => Math.abs(v) < .5 ? '平手' : `${v > 0 ? '蓝' : '绿'}多 ${Math.round(Math.abs(v))} 点`;
   function pullOf(r, key) {
@@ -211,7 +214,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   }
   const kits = {};
   function kitOf(u, key = state.election) {
-    const at = agesFor(key), id = u + key;
+    const at = agesFor(key), id = u + key + state.since;
     if (kits[id]) return kits[id];
     const list = records(u), out = new Map(list.map(r => [r.id, {}]));
     if (at) {
@@ -394,7 +397,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   const far = near => phone.matches && !near && !state.pin && tokenUnit() === 'town';   // 手机的全岛画面太小，标识先放、下面写区名，县市名让位
   let kitArt, pulls, placed = {};
   function tokenList(near) {   // 挤不下时，箭头让人多的区先显示
-    const u = tokenUnit(), focus = state.pin?.county, sig = [u, near, focus, state.pin?.id, state.token, state.election, map.getZoom().toFixed(2)].join();
+    const u = tokenUnit(), focus = state.pin?.county, sig = [u, near, focus, state.pin?.id, state.token, state.election, state.since, map.getZoom().toFixed(2)].join();
     if (placed.sig === sig) return placed.list;
     const kit = kitOf(u), all = u === 'county' ? countyLabels : townLabels, scale = metersPerPixel(), kept = [];
     const boxed = (d, w) => { const { x, y } = map.project(d.position), [a, b] = u === 'county' || !near ? NUDGE[d.county] || [0, 0] : [0, 0]; return { d, x: x + a, y: y + b, w }; };
@@ -599,7 +602,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const a = areaOf(r), u = a.town ? 'town' : 'county', k = kitOf(u).get(a.id), at = agesFor(state.election), pc = x => (x * 100).toFixed(1) + '%', n = camps(a);
     const line = (kind, art, text, note) => `<button data-token="${kind}" aria-pressed="${state.token === kind}" title="在地图上看${TOKEN[kind]}">${art ? kind === 'pull' ? `<img class="wide" src="${svgUrl(art)}" alt="">` : `<img src="${artUrl('kit/' + art)}" alt="">` : '<i></i>'}<span><b>${TOKEN[kind]}：${text}</b><em>${note}</em></span></button>`;
     const fort = k.fort ? line('fort', k.fort.art, k.fort.text, `这场之前的蓝绿对比：蓝领先 ${n.blue} 场，绿领先 ${n.green} 场`) : '';
-    return `${NATIVE.has(a.id) ? `<div class="native"><i></i><span>山地原住民乡<span class="note">（全台 30 个之一）：青年多，又大多投国民党，看年龄时别只看这一项</span></span></div>` : ''}<div class="kit">${k.pull ? line('pull', pullArt(k.pull), k.pull.text, `${k.pull.note}<br>原本 = ${formerOf(state.election).map(e => e.year).join('、')} 总统选举${formerOf(state.election).length > 1 ? '平均' : ''}`) : ''}${fort}${at ? line('age', k.age?.art, k.age?.text || '和平常的区差不多', ageBar(a.town || a.county, GEN.map(g => genShare(a.ages[at], g))) + ageBar('平常', kitOf(u).usual)) : ''}
+    return `${NATIVE.has(a.id) ? `<div class="native"><i></i><span>山地原住民乡<span class="note">（全台 30 个之一）：青年多，又大多投国民党，看年龄时别只看这一项</span></span></div>` : ''}<div class="kit">${k.pull ? line('pull', pullArt(k.pull), k.pull.text, `${k.pull.note}<br>原本 = ${formerName(state.election)}`) : ''}${fort}${at ? line('age', k.age?.art, k.age?.text || '和平常的区差不多', ageBar(a.town || a.county, GEN.map(g => genShare(a.ages[at], g))) + ageBar('平常', kitOf(u).usual)) : ''}
       ${a.income == null ? '' : line('coin', k.coin.art, k.coin.text, `${fmt(a.income)} 千元${a.rank ? `，全台第 ${a.rank} / ${u === 'town' ? towns.size : counties.size}` : ''}${foggy(a) ? `<br>每 100 人只有 ${Math.round(filing(a))} 户报税，不代表全区` : ''}`)}</div>`;
   }
   // 图例里的徽章直接标上门槛，不另写说明
@@ -608,13 +611,21 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     fort: [['blue3', '蓝 ≥85%'], ['blue2', '偏蓝'], ['battle', '<65%'], ['green2', '偏绿'], ['green3', '绿 ≥85%']]
   };
   // 箭头怎么读：拿一个越过中线的例子，把各部分直接标在图上
-  function pullKey(base) {
+  function pullKey() {
     const t = (x, y, s, a = 'middle', c = '#a3adba') => `<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="12">${s}</text>`;
-    return `<svg class="pullkey" viewBox="0 0 230 120" role="img" aria-label="箭头：中线是原本，箭头指向这次往哪边移，越过中线发黄光">
+    return `<div class="note keep">和哪一场比</div>${seg('since', [['last', '同类的上一场'], ['pres', '总统选举平均']], state.since)}
+      <svg class="pullkey" viewBox="0 0 230 120" role="img" aria-label="箭头：中线是原本，箭头指向这次往哪边移，越过中线发黄光">
       ${pullArt({ move: 14, flip: true }, true).replace(/width="198" height="126"/, 'x="16" y="14" width="198" height="126"')}
       ${t(37, 18, '← 往蓝', 'start', PARTY[KMT][1])}${t(193, 18, '往绿 →', 'end', PARTY[DPP][1])}
       ${t(115, 114, '中线 = 原本', 'middle', '#eef1f5')}</svg>
-      <div class="note keep">原本 = ${base.map(e => e.year).join('、')} 总统${base.length > 1 ? '平均' : ''}；箭头 = 这次往哪边移几点；发黄光 = 越过中线，换了一党领先。谁领先看底色</div>`;
+      <div class="note keep">原本 = ${formerName(state.election)}；箭头 = 这次往哪边移几点；发黄光 = 越过中线，换了一党领先。谁领先看底色</div>${tide()}`;
+  }
+  // 全台大潮：全台往哪边移，各区的箭头有多少是跟着大潮走的
+  function tide() {
+    const key = state.election, past = formerOf(key).map(e => gap(null, e.key)).filter(v => v != null), to = gap(null, key);
+    if (to == null || !past.length) return '';
+    const from = past.reduce((a, b) => a + b) / past.length, m = to - from;
+    return `<div class="tide"><b>全台大潮：${Math.abs(m) < .5 ? '几乎没动' : `往${m > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(m))} 点`}</b><span class="note keep">原本${lead(from)}，这次${lead(to)}。各区的箭头多半跟着大潮走，比大潮移得更多或反方向的区才特别</span></div>`;
   }
   // 常驻层的图例：高楼、原乡点线、雾（这一视图有雾才写）
   function standingKey(u) {
@@ -631,9 +642,10 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const flips = state.token === 'fort' ? records(u).filter(r => kitOf(u).get(r.id).fort?.flip) : [], to = side => flips.filter(r => kitOf(u).get(r.id).fort.art === side);
     const names = (side, label, found = to(side), src = artUrl('kit/' + side)) => (list => `<div class="flip"><img src="${src}" alt=""><details><summary>${label} <b>${list.length}</b> ${u === 'county' ? '个县市' : '区'}</summary>${list.map(r => `<button data-go="${esc(r.id)}">${esc(nameOf(r))}</button>`).join('')}</details></div>`)(found);
     const swing = (blue, from) => names('', blue ? '绿变蓝' : '蓝变绿', crossed.filter(r => (kitOf(u).get(r.id).pull.to > 0) === blue), svgUrl(pullArt({ move: from, flip: true })));
-    const pull = () => pullKey(base) + swing(true, 14) + swing(false, -14)
-      + (elections[state.election].kind === 'president' ? '' : `<div class="note keep">和总统选举比，含候选人因素</div>`);
-    const note = { pull: empty ? '这一场之前没有总统直选，没法比' : `有一党没人参选的${what}不画`, age: at ? '' : '官方年龄资料从 2018 年起，这一场没有',
+    const pull = () => pullKey() + swing(true, 14) + swing(false, -14)
+      + (state.since === 'pres' && elections[state.election].kind !== 'president' ? `<div class="note keep">拿县市长、立委和总统选举比，含候选人和选举种类的差别</div>` : '')
+      + (state.since === 'last' && state.election === 'legislator2008' ? '<div class="note keep">2008 年起用政党票，之前用区域立委得票，两段不能直接相比</div>' : '');
+    const note = { pull: empty ? (state.since === 'pres' ? '这一场之前没有总统直选，没法比' : '这是这一类选举的第一场，没有上一场可比') : `有一党没人参选的${what}不画`, age: at ? '' : '官方年龄资料从 2018 年起，这一场没有',
       coin: `2021 年每户申报所得排名，每级两成`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前 ${past.length} 场，蓝绿各赢几成` }[state.token];
     const more = kit && !empty && !near() && state.token !== 'age' ? `<div class="note keep">只标最突出的，放大看其他${what}</div>` : '';
     return `<div class="tokens"><div class="note keep">地图上叠什么</div>${seg('token', [...Object.entries(TOKEN), ['', '事件']], state.token || '')}`
@@ -1321,6 +1333,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     });
     document.querySelectorAll('#legend [data-refyear]').forEach(b => b.onclick = () => { state.ref = ballots.cases.find(c => c.date.startsWith(b.dataset.refyear)).key; update(); });
     document.querySelectorAll('#legend [data-residual]').forEach(b => b.onclick = () => { state.residual = !!b.dataset.residual; update(); });
+    document.querySelectorAll('#legend [data-since]').forEach(b => b.onclick = () => { state.since = b.dataset.since; update(); });
     document.querySelectorAll('#legend [data-trend]').forEach(b => b.onclick = () => { state.trend = b.dataset.trend || null; update(); });
     document.querySelectorAll('#legend [data-choose]').forEach(b => b.onchange = () => { state[b.dataset.choose] = b.value; update(); });
     bindTokens($('legend'));

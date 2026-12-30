@@ -43,7 +43,8 @@ function gapOf(key, t) {
   return blue && green ? (blue - green) / Object.values(sum).reduce((a, b) => a + b) : null;
 }
 function crossings(key) {
-  const before = Object.keys(all).filter(k => k.startsWith('president') && all[k].date < all[key].date).sort((a, b) => all[a].date < all[b].date ? -1 : 1).slice(-3);
+  // 预设和同类选举的上一场比（种类 = 场次名去掉年份）
+  const kind = key.replace(/\d+$/, ''), before = Object.keys(all).filter(k => k.replace(/\d+$/, '') === kind && all[k].date < all[key].date).sort((a, b) => all[a].date < all[b].date ? -1 : 1).slice(-1);
   const n = { 绿变蓝: 0, 蓝变绿: 0, compared: 0 };
   for (const t of towns) {
     const now = gapOf(key, t), was = before.map(k => gapOf(k, t)).filter(v => v !== null);
@@ -92,6 +93,11 @@ const checks = {
       return t.cell.startsWith('f') !== (t.from * t.to < 0) || (Math.abs(m) >= .5 && Math.sign(v) !== Math.sign(m));
     }).map(t => t.id));
     ok(!wrong.length, '箭头方向或字不对：' + wrong.slice(0, 3).join('、'));
+    const tideText = await p.innerText('#legend');
+    ok(/原本 = 2022 县市长/.test(tideText) && /全台大潮：往绿移 10 点/.test(tideText), '箭头默认应和同类的上一场比，图例写全台大潮');
+    await p.click('#legend [data-since=pres]'); await p.waitForTimeout(300);
+    ok(/原本 = 2016、2020、2024 总统平均/.test(await p.innerText('#legend')), '切到总统选举平均，图例应跟着改');
+    await p.click('#legend [data-since=last]'); await p.waitForTimeout(300);
     // 没有选区时点空白，不能报错
     await p.mouse.click(420, 820);
     await fly(p, TAIPEI, 10.8);
@@ -151,7 +157,7 @@ const checks = {
         await pick(p, 'election', key);
         seen++;
         const text = (await p.innerText('#legend')).replace(/\s+/g, ' '), want = crossings(key);
-        if (!want.compared) ok(/没有总统直选，没法比/.test(text), key + '：应注明没法比');
+        if (!want.compared) ok(/没有上一场可比/.test(text), key + '：应注明没法比');
         else for (const side of ['绿变蓝', '蓝变绿']) {
           const got = text.match(new RegExp(side + '\\s*(\\d+)\\s*个?区'))?.[1];
           ok(+got === want[side], `${key} ${side}：画面 ${got ?? '没写'}，另算 ${want[side]}`);

@@ -61,3 +61,4 @@
 #legend .sk i { flex:none; width:46px; height:14px; }
 #legend .native-line { background:repeating-linear-gradient(90deg, rgb(192,112,58) 0 4px, transparent 4px 9px) center / 100% 4px no-repeat; }
 #legend .fog-swatch { border-radius:7px; background:radial-gradient(closest-side, #eef4fcd0, #eef4fc40 70%, transparent); outline:1px solid var(--line); }
+#legend .tide { margin:6px 0 4px; padding:6px 8px; border-radius:6px; background:#ffffff0d; font-size:12px; line-height:1.45; } #legend .tide b { display:block; font-size:13px; }
