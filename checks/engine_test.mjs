@@ -1,5 +1,5 @@
 // 引擎测试：用一块和台湾无关的假格子（地中海上随便一处）跑格子、事件、示踪、推演，
-// 并检查引擎源码里没有台湾专用的字眼。执行：node checks/engine_test.mjs
+// 再用欧洲格子跑「惩罚」内容包的规则；并检查引擎源码里没有台湾专用的字眼。执行：node checks/engine_test.mjs
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ const engine = new URL('../web/engine/', import.meta.url);
 const { makeGrid } = await import(new URL('grid.js', engine));
 const { placeEvents, groupByCell, eventsWhere, artNames } = await import(new URL('events.js', engine));
 const { track, legs, along } = await import(new URL('tracer.js', engine));
-const { rng, simulate, runMany, spread } = await import(new URL('sim.js', engine));
+const { rng, space, simulate, runMany, share, wins, layers, spread } = await import(new URL('sim.js', engine));
 const { stack } = await import(new URL('stack.js', engine));
 
 let n = 0;
@@ -63,21 +63,40 @@ ok('示踪：路线连起各站', () => {
   assert.deepEqual(along(track([0, 0], [1, 0]), 1), [1, 0]);
 });
 
-const four = ['甲', '乙', '丙', '丁'].map((id, i) => ({ id, start: [grid.cells[i * 30].h3], grab: 0.3 + i * 0.05, fight: 0.4 }));
-const config = { cells: cells.map(c => c.h3), neighbors: grid.neighbors, groups: four, rule: spread, turns: 20 };
+const sp = space(cells.map(c => c.h3), grid.neighbors);
+const four = ['甲', '乙', '丙', '丁'].map((id, i) => ({ id, grab: 0.3 + i * 0.05, fight: 0.4, enter: i * 3 }));
+const config = { space: sp, groups: four, rule: spread, turns: 20, every: 5,
+  init: w => four.forEach((_, g) => { w.owner[g * 30] = g; }) };
 ok('推演：同一个种子，结果一样', () => {
   const a = simulate({ ...config, seed: 7 }), b = simulate({ ...config, seed: 7 }), c = simulate({ ...config, seed: 8 });
-  assert.deepEqual([...a.owner], [...b.owner]);
-  assert.notDeepEqual([...a.owner], [...c.owner]);
+  assert.deepEqual(a.owner, b.owner);
+  assert.notDeepEqual(a.owner, c.owner);
+  assert.equal(a.frames.length, 5);
   assert.equal(rng(1)(), rng(1)());
 });
 ok('推演：四个群体跑 30 次', () => {
-  const r = runMany(30, config);
-  assert.equal(r.runs.length, 30);
-  assert.equal(Object.values(r.wins).reduce((s, v) => s + v, 0) >= 30, true);
-  for (const s of r.share.values()) assert.ok(Object.values(s).reduce((a, b) => a + b, 0) <= 1 + 1e-9);
-  const total = Object.values(r.final[0]).reduce((a, b) => a + b, 0);
-  assert.ok(total > 0 && total <= cells.length);
+  const runs = runMany(30, config);
+  assert.equal(runs.length, 30);
+  assert.ok(wins(runs, 4).reduce((s, v) => s + v, 0) >= 30);
+  const s = share(runs, 4);
+  for (let i = 0; i < sp.N; i++) assert.ok(s[i * 4] + s[i * 4 + 1] + s[i * 4 + 2] + s[i * 4 + 3] <= 1 + 1e-6);
+  assert.equal(layers(0b1011), 3);
+});
+ok('推演：晚出场的群体在 enter 之前不动', () => {
+  const r = simulate({ ...config, seed: 3 });
+  assert.equal(r.counts[5][3], 1);   // 丁第 9 回合才出场，第 5 回合还只有起点一格
+});
+
+// 第一个推演内容包：欧洲格子上的「惩罚」，同种子可复现、30 次的结局不只一种
+const R = await import('../web/packs/punish/rule.js');
+const eu = JSON.parse(readFileSync(new URL('../web/packs/punish/data/cells.json', import.meta.url)));
+ok('惩罚：欧洲格子上跑 30 次', () => {
+  const g = makeGrid(eu.cells.map(h3 => ({ h3 }))), s = space(eu.cells, R.links(g, eu.sea)), cfg = R.config(s);
+  assert.deepEqual(simulate({ ...cfg, seed: 11 }).owner, simulate({ ...cfg, seed: 11 }).owner);
+  const runs = runMany(R.RUNS, cfg), w = wins(runs, R.GROUPS.length);
+  assert.equal(runs.length, 30);
+  assert.ok(w.filter(n => n > 0).length >= 2, '30 次的结局都一样：' + w);
+  assert.equal(runs[0].frames.length, R.TURNS / R.EVERY + 1);
 });
 ok('图层栈：只能叠一种符号', () => {
   assert.deepEqual(stack({ base: 'b', overlay: { under: ['u'], over: ['o'] }, chrome: ['c'], labels: ['l'] }), ['b', 'u', 'c', 'l', 'o']);

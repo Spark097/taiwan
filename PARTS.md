@@ -51,9 +51,17 @@
 | 拔河 | 各党得票比例？ | 位置 | 已上线 | 棋子（要数） | — |
 | "原"字圆牌 | 这是山地原住民乡吗？ | 形状（文字） | 已上线；地图上的角标已拿掉，去留未定 | 山的形状 | — |
 
+### 「惩罚的谱系」内容包（`?pack=punish`）
+
+| 零件 | 回答什么问题 | 视觉变量 | 状态 | 试过又放弃的 | 待解决 |
+|---|---|---|---|---|---|
+| 底色 | 这里的惩罚是什么意思？ | 颜色；合起来看时，深浅 = 几成的推演归它 | 已上线 | — | 对应第四节的"气体"和"清晰度"，两者合在一个零件里 |
+| 起点 | 这种意义从哪里开始？ | 位置，颜色是哪种意义 | 已上线（默认） | — | 对应第四节的"事件源"；现在是圆点加文字，四种意义没有各自的形状 |
+| 层数 | 这里的意义换过几次？ | 大小（白圆点） | 已上线 | — | — |
+
 ### 对应代码
 
-`pack.js` 指 `web/packs/taiwan/pack.js`；徽章图都在 `web/packs/taiwan/art/kit/`，由 `pipeline/draw_kit.py` 画出。算法和门槛见 [docs/elections.md](docs/elections.md)、[docs/events.md](docs/events.md)。
+除注明的以外，`pack.js` 指 `web/packs/taiwan/pack.js`；徽章图都在 `web/packs/taiwan/art/kit/`，由 `pipeline/draw_kit.py` 画出。算法和门槛见 [docs/elections.md](docs/elections.md)、[docs/events.md](docs/events.md)。
 
 | 零件 | 画样子 | 决定哪里出现 | 放上地图 |
 |---|---|---|---|
@@ -68,6 +76,7 @@
 | 地图标志 | `pipeline/draw_art.py` → `web/packs/taiwan/art/*.svg` | `data/landmarks.json`、`badgesFit()` | `badgeLayer()` |
 | 拔河 | `pack.js` 的 `rope()` | `voteBlock()` | 不上地图 |
 | "原"字圆牌 | `draw_kit.py` 的 `native` | `NATIVE` 名单、`kitBlock()` | 不上地图 |
+| 「惩罚」的底色、起点、层数 | `web/packs/punish/pack.js` 的 `colorOf()`、`overlayOf()` | `rule.js`、`overlayOf()` | `render()` |
 | 高楼、白雾 | 代码已删除，旧版在提交 `1c7b5e2` 的 `web/index.html` | — | — |
 
 ## 四、计划中的零件（思想史内容包）

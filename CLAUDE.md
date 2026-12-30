@@ -10,8 +10,9 @@
 
 - `pipeline/`：Python，把原始数据做成 `web/packs/taiwan/data/*.json`，也画徽章和插画
 - `web/index.html`：外壳；`web/packs/taiwan/`：台湾的全部内容（`pack.js`、样式、数据、插画）
-- `web/engine/`：和地区无关的引擎，**冻结**：开始做第二个内容包之前不往里加东西，里面也不能出现台湾专用的字眼
-- `checks/`：检查脚本；`docs/`：架构、数据、选举、事件说明
+- `web/packs/punish/`：第二个内容包「惩罚的谱系」（推演），见 `docs/punish.md`；不要为它改动台湾这边的主轴
+- `web/engine/`：和内容无关的引擎。两个包都用得到的才放进来，不能出现台湾专用的字眼；改了它，两个包都要检查
+- `checks/`：检查脚本；`docs/`：架构、数据、选举、事件、推演说明
 
 前端是没有构建步骤的 JavaScript 模块，管线是 Python；不为换语言重写。
 

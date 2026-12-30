@@ -11,6 +11,7 @@ raw/ ─ fetch.py ─► pipeline/01…12                index.html   外壳：�
               out/*.parquet（中间档）             engine/app.js   载入内容包和它的数据
                       ▼                              │
      web/packs/taiwan/data/*.json ─────────►  packs/taiwan/pack.js   台湾的全部内容
+（europe.py ─► web/packs/punish/data/ ───►  packs/punish/pack.js   惩罚的谱系）
 人工：events.json、landmarks.json                    │ 使用
 draw_art.py、draw_kit.py ─► art/*.svg             engine/*.js   格子、事件、示踪、图层栈、画面
                                                      │ 使用
@@ -30,11 +31,11 @@ checks/ui_test.mjs      开浏览器走一遍
 | `engine/stack.js` | 图层顺序：底色 + 至多一种叠加符号，第二种放不进去 |
 | `engine/atlas.js` | 把插画拼成一张大图 |
 | `engine/view.js` | 地图、窄屏抽屉、提示框、名称防挤 |
-| `engine/sim.js` | 推演：可复现的随机数、几个群体占格、跑 N 次汇总。**目前没有页面使用** |
+| `engine/sim.js` | 推演：可复现的随机数、几个群体占格、每隔几回合存一帧、跑 N 次汇总。只有 `punish` 使用 |
 
-引擎冻结：开始做第二个内容包之前不加东西。只有一个内容包时，猜不准哪些该通用。
+现在有两个内容包：`taiwan`（主体）和 `punish`（推演，规则在 `rule.js`，见 [punish.md](punish.md)）。两个都用得到的才放进引擎，只有一个用的留在它自己的包里；改了引擎，两个包都要检查。
 
-内容包导出 `title`、`map`（取景、缩放、底图）、`data`（要载入的资料档名）和 `start(view, data, base)`。`engine_test.mjs` 用地中海上的一块假格子跑引擎，并检查引擎源码里没有县市、选举、政党等台湾专用字眼。
+内容包导出 `title`、`map`（取景、缩放、底图）、`data`（要载入的资料档名）和 `start(view, data, base)`。`engine_test.mjs` 用地中海上的一块假格子跑引擎，用欧洲格子跑「惩罚」的规则，并检查引擎源码里没有县市、选举、政党等台湾专用字眼。
 
 ## 数据怎么进来
 
@@ -85,13 +86,12 @@ checks/ui_test.mjs      开浏览器走一遍
 
 防挤：名称用 `uncrowded()`；区标识用 `tokenList()`，按重要程度依次放，放不下的不画，放大后再出现。
 
-## pack.js 里有什么
+## taiwan/pack.js 里有什么
 
 一个约 1,200 行的文件，几乎都在 `start()` 里，共用同一个 `state`。依序是：状态、单位记录、区标识的算法和样子、颜色、名称、历史事件、插画、绘制、人物支线、时间列车、提示、卡片、窄屏抽屉、图例。
 
 要拆就一次拆一块，先拆零件（算法和样子，不直接改 `state`）；拆之前和之后都跑 `ui_test.mjs`，并逐张比对截图。
 
-## 以后做欧洲时要注意
+## 欧洲的格子
 
-- H3 res 7 铺欧洲加地中海沿岸约 200 万格，浏览器扛不住；res 5 约 4 万格，res 4 约 6 千格（估算）
-- 周边陆地底图要重做，现在的 `land.json` 挖掉了台湾
+`pipeline/europe.py` 用 H3 res 4，6,219 格，海路另算，见 [punish.md](punish.md)。要更细时注意：res 5 约 4 万格，res 7（台湾用的）约 200 万格，浏览器扛不住（估算）。

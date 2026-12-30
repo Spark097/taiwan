@@ -1,4 +1,4 @@
-// 界面检查：开真的浏览器走一遍主要操作，并用另写的算法核对地图上的数字。约 1 分钟。
+// 界面检查：开真的浏览器走一遍主要操作，并用另写的算法核对地图上的数字。约 1 分多钟。
 //   node checks/ui_test.mjs [网址] [截图目录] [--only=组名,组名]
 // 不给网址就检查本地的 web/；截图默认放 pipeline/out/shots/（不进 git），跑完要自己看一遍。
 // 需要 Playwright 和 Chromium：npm i -g playwright && npx playwright install chromium
@@ -178,6 +178,20 @@ const checks = {
     ok(await p.isVisible('#tour'), '火车控制条没有出现');
     await shot(p, 'train');
     await clean(p, '火车');
+  },
+  // 第二个内容包：30 次跑完，三种叠加、合起来看、点一格
+  async 惩罚() {
+    const p = await open(desk, '?pack=punish');
+    await p.waitForSelector('#legend .won');
+    const won = (await p.innerText('.won')).match(/\d+(?= 次)/g).map(Number);
+    ok(won.length === 4 && won.reduce((a, b) => a + b) >= 30, '四种意义的胜场应合计至少 30：' + won);
+    await p.waitForTimeout(6500);   // 等第一次推演放完
+    for (const v of ['starts', 'layers', '']) { await pick(p, 'show', v); await shot(p, 'punish-' + (v || 'plain')); }
+    await p.mouse.click(640, 480);
+    ok(await p.locator('#pin .hit').count() === 30, '点一格应列出 30 次的经过');
+    await pick(p, 'all', '1');
+    await clean(p, '惩罚');
+    await shot(p, 'punish-all');
   },
   // 手机：不横向溢出，地图不被面板盖住
   async 手机() {
