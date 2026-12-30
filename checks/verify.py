@@ -192,5 +192,8 @@ check("地图标志都落在写明的乡镇", not off, f"{len(lm)} 个；不符 
 lost = sorted({p["art"] for p in lm if not (ROOT / f"web/art/{p['art']}.svg").exists()})
 check("每个地图标志都有插画", not lost, f"{len({p['art'] for p in lm})} 张；缺 {lost}")
 
+kit = {"young", "middle", "old", *(f"coin{i}" for i in range(1, 6)), "blue2", "blue3", "battle", "green2", "green3"}
+check("区标识的徽章齐全", kit == {p.stem for p in (ROOT / "web/art/kit").glob("*.svg")}, f"{len(kit)} 张")
+
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))
