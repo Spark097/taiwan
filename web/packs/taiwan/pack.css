@@ -64,3 +64,4 @@
 #legend .tide { margin:6px 0 4px; padding:6px 8px; border-radius:6px; background:#ffffff0d; font-size:12px; line-height:1.45; } #legend .tide b { display:block; font-size:13px; }
 #legend .tokens img.ropekey { display:block; width:170px; height:auto; margin:4px auto; }
 #legend .rope { display:block; width:100%; margin:2px 0 6px; }
+#legend .tokens .group { display:flex; align-items:center; gap:6px; } #legend .tokens .group > span { flex:none; width:26px; font-size:11px; color:var(--dim); } #legend .tokens .group .seg { flex:1; margin:2px 0; }

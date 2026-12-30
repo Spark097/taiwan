@@ -79,6 +79,16 @@ function refArrows(key) {
   return new Map(pts.map(q => { const g = my + k * (q.x - mx); return [q.id, { move: (q.y - g) * 100, flip: (g - .5) * (q.y - .5) < 0 }]; }));
 }
 
+// 投票率票箱：比全台高或低 8 点以上的区数（全台含只能算进县市合计的官方更正）
+function boxes(key) {
+  const list = ballots.turnout[key], sum = [0, 0];
+  list.forEach(v => { if (v) { sum[0] += v[0]; sum[1] += v[1]; } });
+  for (const v of Object.values(ballots.extra[key] || {})) { sum[0] += v[0]; sum[1] += v[1]; }
+  const all = sum[0] / sum[1], n = { 高: 0, 低: 0 };
+  list.forEach(v => { if (v?.[1] && Math.abs(v[0] / v[1] - all) >= .08) n[v[0] / v[1] > all ? '高' : '低']++; });
+  return n;
+}
+
 // ---------- 浏览器 ----------
 const browser = await chromium.launch();
 async function open(options, hash = '') {
@@ -124,7 +134,7 @@ const checks = {
     await p.mouse.click(420, 820);
     await fly(p, TAIPEI, 10.8);
     const ids = () => p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().map(l => l.id));
-    for (const [token, name] of [['pull', '箭头'], ['rope', '拔河'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['mark', '标志'], ['', '事件']]) {
+    for (const [token, name] of [['pull', '箭头'], ['rope', '拔河'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['box', '投票率'], ['mark', '标志'], ['', '事件']]) {
       await pick(p, 'token', token);
       await p.waitForTimeout(900);
       ok((await state(p, 'token') || '') === token, name + '没有切换成功');
@@ -200,6 +210,19 @@ const checks = {
       ok(await p.$('#legend svg.rope'), key + '：图例应有全台拔河绳');
     }
     await clean(p, '拔河');
+    // 投票率票箱：特别高、特别低的区数和另算的一致
+    await pick(p, 'token', 'box');
+    for (const key of ['president2024', 'president2000']) {
+      await pick(p, 'election', key); await p.waitForTimeout(800);
+      const text = await p.innerText('#legend'), want = boxes(key);
+      for (const side of ['高', '低']) {
+        const got = text.match(new RegExp('特别' + side + '\\s*(\\d+)'))?.[1] ?? '0';
+        ok(+got === want[side], `${key} 投票率特别${side}：画面 ${got}，另算 ${want[side]}`);
+      }
+      ok(await p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().some(l => l.id === 'tokens-box')), key + '：地图上应有票箱');
+    }
+    await clean(p, '投票率');
+    await shot(p, 'box');
     await shot(p, 'rope');
     await pick(p, 'token', 'pull');
   },
