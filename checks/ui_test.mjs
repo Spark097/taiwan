@@ -1,0 +1,209 @@
+// 界面检查：开真的浏览器走一遍主要操作，并用另写的算法核对地图上的数字。约 1 分钟。
+//   node checks/ui_test.mjs [网址] [截图目录] [--only=组名,组名]
+// 不给网址就检查本地的 web/；截图默认放 pipeline/out/shots/（不进 git），跑完要自己看一遍。
+// 需要 Playwright 和 Chromium：npm i -g playwright && npx playwright install chromium
+import { createRequire } from 'node:module';
+import { execSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+let playwright;
+try { playwright = createRequire(import.meta.url)('playwright'); }
+catch { playwright = createRequire(execSync('npm root -g').toString().trim() + '/')('playwright'); }
+const { chromium, devices } = playwright;
+
+const args = process.argv.slice(2).filter(a => !a.startsWith('--')), only = process.argv.find(a => a.startsWith('--only='))?.slice(7).split(',');
+const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const server = args[0] ? null : createServer((q, s) => {
+  const path = new URL(q.url, 'http://x').pathname;
+  try {
+    const body = readFileSync(root + 'web' + (path === '/' ? '/index.html' : path));
+    s.writeHead(200, { 'content-type': TYPE[extname(path)] || (path === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
+  } catch { s.writeHead(path === '/favicon.ico' ? 204 : 404).end(); }
+});
+if (server) await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = args[0] || `http://127.0.0.1:${server.address().port}/`;
+const shots = (args[1] || root + 'pipeline/out/shots').replace(/\/$/, '') + '/';
+mkdirSync(shots, { recursive: true });
+
+const errors = [];
+let passed = 0;
+const ok = (good, what) => good ? passed++ : errors.push(what);
+
+// ---------- 另写一遍算法：每一场各有几个区越过中线 ----------
+const load = n => JSON.parse(readFileSync(`${root}web/packs/taiwan/data/${n}.json`));
+const recent = load('elections'), past = load('history'), towns = load('districts').towns, all = { ...past, ...recent };
+function gapOf(key, t) {
+  const sum = {}, e = all[key];
+  for (const [i, n] of (key in recent ? t.votes[key] : e.towns[t.county + t.town]) || []) sum[e.candidates[i].party] = (sum[e.candidates[i].party] || 0) + n;
+  const blue = sum['中國國民黨'], green = sum['民主進步黨'];
+  return blue && green ? (blue - green) / Object.values(sum).reduce((a, b) => a + b) : null;
+}
+function crossings(key) {
+  const before = Object.keys(all).filter(k => k.startsWith('president') && all[k].date < all[key].date).sort((a, b) => all[a].date < all[b].date ? -1 : 1).slice(-3);
+  const n = { 绿变蓝: 0, 蓝变绿: 0, compared: 0 };
+  for (const t of towns) {
+    const now = gapOf(key, t), was = before.map(k => gapOf(k, t)).filter(v => v !== null);
+    if (now === null || !was.length) continue;
+    const from = was.reduce((a, b) => a + b) / was.length;
+    n.compared++;
+    if (from < 0 && now > 0) n.绿变蓝++;
+    if (from > 0 && now < 0) n.蓝变绿++;
+  }
+  return n;
+}
+
+// ---------- 浏览器 ----------
+const browser = await chromium.launch();
+async function open(options, hash = '') {
+  const page = await (await browser.newContext(options)).newPage();
+  page.setDefaultTimeout(20000);
+  page.on('pageerror', e => errors.push('网页报错：' + e.message));
+  page.on('console', m => ['error', 'warning'].includes(m.type()) && !/GPU stall|WebGL/.test(m.text()) && errors.push('控制台：' + m.text()));
+  page.on('response', r => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
+  await page.goto(url + hash);
+  await page.waitForSelector('#legend .seg', { state: 'attached' });
+  await page.waitForTimeout(2000);
+  return page;
+}
+const desk = { viewport: { width: 1280, height: 860 } }, TAIPEI = [121.53, 25.05], RENAI = [121.15, 24.03];
+const state = (p, k) => p.evaluate(k => window.__civ.state[k], k);
+const point = (p, at) => p.evaluate(at => { const q = window.__civ.map.project(at); return [q.x, q.y]; }, at);
+const fly = async (p, center, zoom) => { await p.evaluate(o => window.__civ.map.jumpTo(o), { center, zoom }); await p.waitForTimeout(1000); };
+const clickAt = async (p, at) => { await p.mouse.click(...await point(p, at)); await p.waitForTimeout(1300); };
+const shot = (p, name) => p.screenshot({ path: `${shots}${name}.png` });
+const clean = async (p, where) => ok(!/NaN|undefined|\bnull\b/.test(await p.innerText('body')), where + '：画面上出现 NaN / undefined / null');
+const pick = async (p, attr, value) => { await p.click(`#legend [data-${attr}="${value}"]`); await p.waitForTimeout(250); };
+
+const checks = {
+  // 每一种叠加符号、点区、点空白、卡片、投票率
+  async 零件() {
+    const p = await open(desk);
+    ok(await state(p, 'token') === 'pull', '默认应是箭头');
+    await shot(p, 'pull-island');
+    // 没有选区时点空白，不能报错
+    await p.mouse.click(420, 820);
+    await fly(p, TAIPEI, 10.8);
+    for (const [token, name] of [['pull', '箭头'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['mark', '标志'], ['', '事件']]) {
+      await pick(p, 'token', token);
+      await p.waitForTimeout(900);
+      ok((await state(p, 'token') || '') === token, name + '没有切换成功');
+      await clean(p, name);
+      await shot(p, 'taipei-' + (token || 'event'));
+    }
+    await pick(p, 'token', 'pull');
+    await fly(p, RENAI, 9.6);
+    await p.mouse.move(...await point(p, RENAI));
+    await p.waitForTimeout(400);
+    ok(/15,741/.test(await p.innerText('#tip')), '悬停仁愛鄉应写人口 15,741');
+    await clickAt(p, RENAI);
+    const card = await p.innerText('#pin');
+    ok(/仁愛鄉/.test(card) && /山地原住民乡/.test(card), '仁愛鄉卡片应注明山地原住民乡');
+    ok(/蓝多 75 点，一边倒/.test(card), '仁愛鄉 2026 应是蓝多 75 点、一边倒');
+    ok(/投票率 73\.0%/.test(await p.innerText('.turn summary')), '仁愛鄉 2026 投票率应是 73.0%');
+    await clean(p, '卡片');
+    await shot(p, 'card');
+    await p.click('.turn summary');
+    ok(await p.locator('.turn tr').count() > 30, '投票率应列出历届各场');
+    await p.click('#pin .x');
+    ok(!await p.isVisible('#pin'), '卡片关不掉');
+  },
+  // 26 场都切一遍，图例里的越线数要和另算的一致
+  async 历届() {
+    const p = await open(desk);
+    let seen = 0;
+    for (const kind of ['president', 'mayor', 'legislator']) {
+      await pick(p, 'kind-of', kind);
+      for (const key of await p.$$eval('#legend .chips button', x => x.map(b => b.dataset.election))) {
+        await pick(p, 'election', key);
+        seen++;
+        const text = (await p.innerText('#legend')).replace(/\s+/g, ' '), want = crossings(key);
+        if (!want.compared) ok(/没有总统直选，没法比/.test(text), key + '：应注明没法比');
+        else for (const side of ['绿变蓝', '蓝变绿']) {
+          const got = text.match(new RegExp(side + '\\s*(\\d+)\\s*个?区'))?.[1];
+          ok(+got === want[side], `${key} ${side}：画面 ${got ?? '没写'}，另算 ${want[side]}`);
+        }
+        await clean(p, key);
+      }
+    }
+    ok(seen === Object.keys(all).length, `应有 ${Object.keys(all).length} 场，只看到 ${seen} 场`);
+    await pick(p, 'election', 'legislator2024');
+    await pick(p, 'trend', '民主進步黨');
+    await clean(p, '增减');
+    await shot(p, 'trend');
+  },
+  // 县市、格子、公投、旧连结
+  async 单位与公投() {
+    const p = await open(desk, '#ref');
+    ok(await state(p, 'layer') === 'ref', '#ref 应打开公投');
+    await shot(p, 'ref');
+    for (const year of await p.$$eval('[data-refyear]', x => x.map(b => b.dataset.refyear))) {
+      await p.click(`[data-refyear="${year}"]`);
+      await clean(p, year + ' 公投');
+    }
+    await pick(p, 'residual', '1');
+    await clean(p, '不跟党走');
+    await pick(p, 'kind-of', 'mayor');
+    ok(await state(p, 'layer') === 'election', '切回选举失败');
+    await pick(p, 'election', 'mayor2026');
+    for (const [u, word] of [['hex', '单格'], ['county', '南投縣']]) {
+      await pick(p, 'unit', u);
+      await fly(p, RENAI, 9);
+      await clickAt(p, RENAI);
+      ok((await p.innerText('#pin')).includes(word), `单位 ${u}：卡片应有「${word}」`);
+      await clean(p, '单位 ' + u);
+      await shot(p, 'unit-' + u);
+    }
+  },
+  // 事件清单、人物支线、火车
+  async 事件() {
+    const p = await open(desk);
+    await p.click('#events > button');
+    ok(!await state(p, 'token'), '打开事件面板应换成看事件');
+    await p.click('#events [data-event] >> nth=0');
+    await p.waitForTimeout(1200);
+    ok(/出处/.test(await p.innerText('#pin')), '事件卡片应有出处');
+    await clean(p, '事件');
+    for (const id of await p.$$eval('#events [data-thread]', x => x.map(b => b.dataset.thread))) {
+      await p.click(`#events [data-thread="${id}"]`);
+      await p.waitForTimeout(500);
+      await clean(p, '支线 ' + id);
+    }
+    await shot(p, 'thread');
+    await p.click('#events .ride');
+    await p.waitForTimeout(1500);
+    ok(await p.isVisible('#tour'), '火车控制条没有出现');
+    await shot(p, 'train');
+    await clean(p, '火车');
+  },
+  // 手机：不横向溢出，地图不被面板盖住
+  async 手机() {
+    const p = await open({ ...devices['iPhone 13'] });
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '手机画面横向溢出');
+    const [top, map, dock] = await p.evaluate(() => ['top', 'map', 'dock'].map(id => document.getElementById(id).getBoundingClientRect().toJSON()));
+    ok(map.top >= top.bottom - 1 && map.bottom <= dock.top + 1, '手机上地图被面板盖住');
+    await shot(p, 'phone');
+    await p.click('#dock [data-tab=events]');
+    await p.waitForTimeout(600);
+    ok(await p.isVisible('#events ol'), '手机上打不开事件页');
+    await shot(p, 'phone-events');
+    await clean(p, '手机');
+  }
+};
+
+try {
+  // 两个两个跑：同时开太多页面，机器忙不过来会误报超时
+  const queue = Object.entries(checks).filter(([name]) => !only || only.includes(name));
+  if (!queue.length) throw new Error('没有这一组：' + only);
+  const work = async () => { for (let c; (c = queue.shift());) { const t = Date.now(); await c[1]().catch(e => errors.push(`${c[0]}：${e.message.slice(0, 300)}`)); console.log(`${c[0]} ${((Date.now() - t) / 1000).toFixed(0)} 秒`); } };
+  await Promise.all([work(), work()]);
+} finally {
+  await browser.close();
+  server?.close();
+}
+for (const e of new Set(errors)) console.log('✗ ' + e);
+console.log(errors.length ? `没通过：${new Set(errors).size} 项` : `全部 ${passed} 项通过`, '截图在 ' + shots);
+process.exitCode = errors.length ? 1 : 0;
