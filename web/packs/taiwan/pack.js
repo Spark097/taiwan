@@ -206,16 +206,16 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       note: `按政党票推估同意 ${pc(g.guess)}，实际 ${pc(g.a)}`, weight: Math.abs(move) + (flip ? 100 : 0), strong: flip || Math.abs(move) >= 8 };
   }
   const BOX_MIN = .08;   // 投票率比全台高或低这么多才标票箱；自己定的门槛
-  // 透明票箱：装满几成 = 投票率，虚线 = 全台；白色选票，不用党色
+  // 投票率票箱：高的选票满出来、箱子亮；低的箱子半空、发灰，再写「高 / 低」和数字；不用党色
   function boxArt(turn, whole, bare) {
-    const K = '#10151c', T = 22, B = 104, h = (B - T) * turn, w = (B - T) * whole;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${bare ? 112 : 136}" width="100" height="${bare ? 112 : 136}">
-      <rect x="14" y="${T}" width="72" height="${B - T}" rx="5" fill="#ffffff2e" stroke="${K}" stroke-width="7"/><rect x="14" y="${T}" width="72" height="${B - T}" rx="5" fill="none" stroke="#eef3f8" stroke-width="3"/>
-      <rect x="19" y="${(B - h).toFixed(1)}" width="62" height="${(h - 4).toFixed(1)}" rx="2" fill="#f6f1e3"/>
-      ${[...Array(Math.floor((h - 6) / 9))].map((_, i) => `<path d="M24 ${(B - 9 - i * 9).toFixed(1)}h52" stroke="#c9c1ab" stroke-width="2"/>`).join('')}
-      <path d="M8 ${(B - w).toFixed(1)}H92" stroke="${K}" stroke-width="5"/><path d="M8 ${(B - w).toFixed(1)}H92" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 4"/>
-      <rect x="30" y="${T - 7}" width="40" height="7" rx="3" fill="${K}"/><rect x="40" y="${T - 4}" width="20" height="3" fill="#eef3f8"/>
-      ${bare ? '' : `<text x="50" y="131" font-size="30" font-weight="800" text-anchor="middle" fill="#fff" stroke="${K}" stroke-width="6" paint-order="stroke" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">${Math.round(turn * 100)}%</text>`}</svg>`.replace(/\n\s*/g, '');
+    const K = '#10151c', high = turn > whole, H = bare ? 112 : 140, box = high ? '#f4f6f9' : '#7d8794', paper = '#fffdf5';
+    const slips = high ? [[-24, 30], [-4, 22], [18, 28]].map(([x, y], i) => `<g transform="translate(${50 + x} ${y}) rotate(${(i - 1) * 14})"><rect x="-10" y="-20" width="20" height="26" rx="2" fill="${paper}" stroke="${K}" stroke-width="3"/><path d="M-5 -12h10M-5 -6h10" stroke="#b9b09a" stroke-width="2"/><path d="M-4 -1l3 3 6-7" fill="none" stroke="#2c3440" stroke-width="2.5"/></g>`).join('') : '';
+    const inside = high ? `<rect x="20" y="46" width="60" height="52" rx="2" fill="${paper}"/>` : `<rect x="20" y="82" width="60" height="16" rx="2" fill="#c9ced6"/>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 ${H}" width="100" height="${H}">${slips}
+      <rect x="12" y="40" width="76" height="64" rx="6" fill="${K}"/><rect x="16" y="44" width="68" height="56" rx="4" fill="${high ? '#dfe6ee' : '#3b434e'}"/>${inside}
+      <rect x="12" y="40" width="76" height="64" rx="6" fill="none" stroke="${K}" stroke-width="6"/><rect x="14" y="42" width="72" height="60" rx="5" fill="none" stroke="${box}" stroke-width="3"/>
+      <rect x="32" y="36" width="36" height="8" rx="3" fill="${K}"/>
+      ${bare ? '' : `<text x="50" y="135" font-size="28" font-weight="800" text-anchor="middle" fill="#fff" stroke="${K}" stroke-width="6" paint-order="stroke" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Noto Sans CJK SC,sans-serif">${high ? '高' : '低'} ${Math.round(turn * 100)}%</text>`}</svg>`.replace(/\n\s*/g, '');
   }
   const ROPE_MIN = .25;   // 第三人得票到这个比例才在地图上画拔河绳；自己定的门槛
   // 箭头两边的颜色：选举蓝在左、绿在右；公投同意（金）在左、不同意（紫）在右，和卡片一致
@@ -413,7 +413,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   }).flatMap(([c, list]) => list.split(' ').map(t => c + t)));
   const KIT = ['young', 'old', ...LEVEL.map((_, i) => `coin${i + 1}`), 'blue3', 'blue2', 'battle', 'green2', 'green3', 'flipblue', 'flipgreen'], TOKEN_PX = 27;
   const popOf = (u, d) => (u === 'county' ? counties.get(d.county) : towns.get(d.county + d.text)).pop;
-  const minPx = () => ({ pull: 31, rope: 30, box: 44 }[state.token] || TOKEN_PX);
+  const minPx = () => ({ pull: 31, rope: 30, box: 56 }[state.token] || TOKEN_PX);
   const wideOf = () => ({ pull: 1.45, rope: 2.96, box: .74 }[state.token] || 1);   // 标识的宽是高的几倍
   const far = near => phone.matches && !near && !state.pin && tokenUnit() === 'town';   // 手机的全岛画面太小，标识先放、下面写区名，县市名让位
   let kitArt, pulls, placed = {};
@@ -427,7 +427,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const list = all.filter(d => !focus || u === 'county' || d.county === focus).map(d => {
       const id = u === 'county' ? d.county : d.county + d.text, t = kit.get(id)?.[state.token];
       const pop = popOf(u, d);
-      return t && (near || focus || u === 'county' || t.strong) && { ...t, id, ...(state.token === 'pull' ? { weight: pop } : {}), county: d.county, town: u === 'county' ? undefined : d.text, d, nudge: u === 'county' ? NUDGE[d.county] || [0, 0] : [0, 0], meters: (state.token === 'pull' ? .85 : state.token === 'rope' ? .9 : state.token === 'box' ? 1.3 : t.flip ? 1.15 : .95) * HEX_M };
+      return t && (near || focus || u === 'county' || t.strong) && { ...t, id, ...(state.token === 'pull' ? { weight: pop } : {}), county: d.county, town: u === 'county' ? undefined : d.text, d, nudge: u === 'county' ? NUDGE[d.county] || [0, 0] : [0, 0], meters: (state.token === 'pull' ? .85 : state.token === 'rope' ? .9 : state.token === 'box' ? 1.6 : t.flip ? 1.15 : .95) * HEX_M };
     }).filter(Boolean).sort((a, b) => (b.id === state.pin?.id) - (a.id === state.pin?.id) || b.weight - a.weight);
     for (const t of list) {
       const at = map.project(t.d.position), x = at.x + t.nudge[0], y = at.y + t.nudge[1], px = Math.max(minPx(), t.meters / scale), w = px * wideOf();
@@ -488,7 +488,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   function boxLayer(near) {
     return new deck.IconLayer({
       id: 'tokens-box', data: tokenList(near), getPosition: t => t.d.position, sizeUnits: 'meters', getSize: t => t.meters, sizeMinPixels: minPx(),
-      getIcon: t => { const a = Math.round(t.turn * 100) / 100, b = Math.round(t.whole * 100) / 100; return { id: `box${a}-${b}`, url: svgUrl(boxArt(a, b)), width: 100, height: 136, anchorY: 134, mask: false }; },
+      getIcon: t => { const a = Math.round(t.turn * 100) / 100, b = Math.round(t.whole * 100) / 100; return { id: `box${a}-${b}`, url: svgUrl(boxArt(a, b)), width: 100, height: 140, anchorY: 138, mask: false }; },
       getPixelOffset: t => [t.nudge[0], t.nudge[1] + t.lift], pickable: true
     });
   }
@@ -685,8 +685,8 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       <div class="note keep">整条绳是这个${what}的全部选票：蓝在左、绿在右，第三人站中间，用自己的政党色，越高拉走越多。只画第三人得票 ≥ ${ROPE_MIN * 100}% 的${what}</div>`
       + (ropes.length ? `<div class="flip"><details><summary>三方拔河 <b>${ropes.length}</b> ${u === 'county' ? '个县市' : '区'}</summary>${ropes.map(r => `<button data-go="${esc(r.id)}">${esc(nameOf(r))}</button>`).join('')}</details></div>` : '');
     const boxes = side => records(u).filter(r => { const b = kitOf(u).get(r.id).box; return b && (b.turn > b.whole) === side; });
-    const boxKey = () => { const all = pollOf(null, state.election); return `<div class="key">${[[all + .2, '特别高'], [all - .3, '特别低']].map(([v, t]) => `<span><img src="${svgUrl(boxArt(Math.min(.98, v), all, true))}" alt="">${t}</span>`).join('')}</div>
-      <div class="note keep">票箱装满几成 = 这个${what}的投票率，虚线 = 全台 ${(all * 100).toFixed(1)}%。只标比全台高或低 ${BOX_MIN * 100} 点以上的${what}</div>`
+    const boxKey = () => { const all = pollOf(null, state.election); return `<div class="key">${[[all + .2, '投票率特别高'], [all - .3, '投票率特别低']].map(([v, t]) => `<span><img src="${svgUrl(boxArt(Math.min(.98, v), all, true))}" alt="">${t}</span>`).join('')}</div>
+      <div class="note keep">选票满出来 = 投票率比全台（${(all * 100).toFixed(1)}%）高 ${BOX_MIN * 100} 点以上；箱子半空发灰 = 低 ${BOX_MIN * 100} 点以上。其他${what}不标</div>`
       + [[true, '特别高'], [false, '特别低']].map(([side, label]) => (list => list.length ? `<div class="flip"><details><summary>${label} <b>${list.length}</b> ${u === 'county' ? '个县市' : '区'}</summary>${list.map(r => `<button data-go="${esc(r.id)}">${esc(nameOf(r))}</button>`).join('')}</details></div>` : '')(boxes(side))).join(''); };
     const pull = () => pullKey() + swing(true, 14) + swing(false, -14)
       + (state.since === 'pres' && elections[state.election].kind !== 'president' ? `<div class="note keep">拿县市长、立委和总统选举比，含候选人和选举种类的差别</div>` : '')
