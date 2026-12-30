@@ -84,6 +84,14 @@ const checks = {
     const p = await open(desk);
     ok(await state(p, 'token') === 'pull', '默认应是箭头');
     await shot(p, 'pull-island');
+    // 箭头另算一遍：中线 = 原本，箭头指向的方向和字都要和「这次 − 原本」同号
+    const wrong = await p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().find(l => l.id === 'tokens-pull').props.data.filter(t => {
+      const m = t.to - t.from, say = Math.abs(m) < .5 ? '没动' : (m > 0 ? '往蓝 ' : '往绿 ') + Math.round(Math.abs(m));
+      if (/^往|^没动/.test(t.cell)) return t.cell !== say;
+      const v = +t.cell.replace('f', '');
+      return t.cell.startsWith('f') !== (t.from * t.to < 0) || (Math.abs(m) >= .5 && Math.sign(v) !== Math.sign(m));
+    }).map(t => t.id));
+    ok(!wrong.length, '箭头方向或字不对：' + wrong.slice(0, 3).join('、'));
     // 没有选区时点空白，不能报错
     await p.mouse.click(420, 820);
     await fly(p, TAIPEI, 10.8);
@@ -124,7 +132,7 @@ const checks = {
     await clickAt(p, RENAI);
     const card = await p.innerText('#pin');
     ok(/仁愛鄉/.test(card) && /山地原住民乡/.test(card), '仁愛鄉卡片应注明山地原住民乡');
-    ok(/蓝多 75 点，一边倒/.test(card), '仁愛鄉 2026 应是蓝多 75 点、一边倒');
+    ok(/这次蓝多 75 点/.test(card) && /往蓝移 \d+ 点/.test(card), '仁愛鄉 2026 卡片应写往蓝移几点、这次蓝多 75 点');
     ok(/投票率 73\.0%/.test(await p.innerText('.turn summary')), '仁愛鄉 2026 投票率应是 73.0%');
     await clean(p, '卡片');
     await shot(p, 'card');

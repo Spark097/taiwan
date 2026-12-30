@@ -189,7 +189,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     }
     return n;
   }
-  // 箭头：从原本的位置（之前最多 3 次总统选举的平均）指到这一场；正数是国民党多几点，负数是民进党多几点
+  // 箭头：中线 = 原本（之前最多 3 次总统选举的平均），箭头 = 这一场往哪边移了几点；正数往蓝（国民党），负数往绿（民进党）
   const formerOf = key => series('president').filter(e => e.date < elections[key].date).slice(-3);
   const gap = (r, key) => { const a = shareOf(r, key, KMT), b = shareOf(r, key, DPP); return a && b ? (a - b) * 100 : null; };   // 有一党没人参选就没法比
   const lead = v => Math.abs(v) < .5 ? '平手' : `${v > 0 ? '蓝' : '绿'}多 ${Math.round(Math.abs(v))} 点`;
@@ -197,20 +197,17 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const to = gap(r, key), past = formerOf(key).map(e => gap(r, e.key)).filter(v => v != null);
     if (to == null || !past.length) return null;
     const from = past.reduce((a, b) => a + b) / past.length, move = to - from, flip = from * to < 0;
-    return { from, to, move, flip, text: `${lead(to)}${flip ? '，越过中线' : sweep({ from, to }) ? '，一边倒' : ''}`, note: `原本${lead(from)}，这次${Math.abs(move) < .5 ? '几乎没动' : `往${move > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(move))} 点`}`, weight: Math.abs(move) + (flip ? 100 : 0), strong: flip };
+    return { from, to, move, flip, text: `${Math.abs(move) < .5 ? '几乎没动' : `往${move > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(move))} 点`}${flip ? '，越过中线' : ''}`, note: `原本${lead(from)}，这次${lead(to)}`, weight: Math.abs(move) + (flip ? 100 : 0), strong: flip };
   }
-  // 蓝在左、绿在右，和卡片里的绳子一致。离中线几个像素：22 点以内按比例，22–50 点压缩着画，免得大幅移动都挤在边上看不出来
+  // 蓝在左、绿在右，和卡片里的绳子一致。箭头从中线出发，长度：22 点以内每点 1.6 像素，22–50 点压缩着画
   const pullX = v => { const a = Math.min(50, Math.abs(v)); return Math.sign(v) * (Math.min(a, 22) * 1.6 + Math.max(0, a - 22) * .26); };
-  const pullSay = v => Math.abs(v) < .5 ? '平手' : (v > 0 ? '蓝+' : '绿+') + Math.round(Math.abs(v));
-  // 一边倒：原本和这次都是同一边多 18 点以上，两头挤在长条边上看不出移动，改成整条涂满
-  const sweep = p => p.from * p.to > 0 && Math.min(Math.abs(p.from), Math.abs(p.to)) >= 18;
-  function pullArt({ from, to, flip, full = sweep({ from, to }) }, bare) {
-    const K = '#10151c', X = v => Math.round(60 - pullX(v)), a = X(from), b = X(to), d = Math.sign(b - a), L = Math.abs(b - a), h = Math.min(13, L * .6), q = b - d * h;
-    const ink = v => PARTY[v > 0 ? KMT : DPP][1];
+  const pullSay = m => Math.abs(m) < .5 ? '没动' : (m > 0 ? '往蓝 ' : '往绿 ') + Math.round(Math.abs(m));
+  function pullArt({ move, flip }, bare) {
+    const K = '#10151c', L = Math.max(6, Math.abs(pullX(move))), d = move > 0 ? -1 : 1, b = 60 + d * L, h = Math.min(12, L * .7), q = b - d * h;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 132 84" width="198" height="126">${flip ? '<rect x="1" y="9" width="118" height="46" rx="23" fill="#ffd23f"/>' : ''}
-      ${full ? `<rect x="6" y="14" width="108" height="36" rx="18" fill="${K}"/><rect x="11" y="19" width="98" height="26" rx="13" fill="${ink(to)}" stroke="#fff" stroke-width="5"/>` : `<rect x="8" y="16" width="104" height="32" rx="16" fill="${K}"/><path d="M60 19H24a13 13 0 0 0 0 26H60z" fill="#a9cbf4"/><path d="M60 19H96a13 13 0 0 1 0 26H60z" fill="#9fd9a8"/><path d="M60 12V52" stroke="${K}" stroke-width="3.5"/>
-      ${L < 7 ? '' : `<path d="M${a} 27.500H${q}V22L${b} 32L${q} 42V36.500H${a}Z" fill="${ink(to - from)}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/>`}<circle cx="${a}" cy="32" r="6.5" fill="#fff" stroke="${K}" stroke-width="3"/>`}
-      ${bare ? '' : `<text x="60" y="77" font-size="22" font-weight="800" text-anchor="middle" fill="#fff" stroke="${K}" stroke-width="5" paint-order="stroke" stroke-linejoin="round" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Microsoft JhengHei,Noto Sans CJK SC,Noto Sans SC,sans-serif">${pullSay(to)}</text>`}</svg>`;
+      <rect x="8" y="16" width="104" height="32" rx="16" fill="${K}"/><path d="M60 19H24a13 13 0 0 0 0 26H60z" fill="#a9cbf4"/><path d="M60 19H96a13 13 0 0 1 0 26H60z" fill="#9fd9a8"/>
+      ${Math.abs(move) < .5 ? '' : `<path d="M60 27.500H${q}V22L${b} 32L${q} 42V36.500H60Z" fill="${PARTY[move > 0 ? KMT : DPP][1]}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/>`}<path d="M60 11V53" stroke="#fff" stroke-width="3.5"/>
+      ${bare ? '' : `<text x="60" y="77" font-size="21" font-weight="800" text-anchor="middle" fill="#fff" stroke="${K}" stroke-width="5" paint-order="stroke" stroke-linejoin="round" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Microsoft JhengHei,Noto Sans CJK SC,Noto Sans SC,sans-serif">${pullSay(move)}</text>`}</svg>`;
   }
   const kits = {};
   function kitOf(u, key = state.election) {
@@ -418,29 +415,29 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     placed = { sig, list: kept.map(k => k.t).sort((a, b) => b.d.position[1] - a.d.position[1]) };
     return placed.list;
   }
-  // 箭头只画一张图，所有场次共用，换场次不重画（长宽都不超过 4096，旧手机才放得进显卡）：两头的位置每 4 像素一格（不落在中线上，免得看不出偏哪边），数字和「原」字另外贴上去
-  const PULL_AT = Array.from({ length: 22 }, (_, i) => (i - 10.5) * 4).map(x => { const a = Math.abs(x); return Math.sign(x) * (a <= 35.2 ? a / 1.6 : 22 + (a - 35.2) / .26); });
-  const pullAt = v => PULL_AT.reduce((a, b) => (b > 0) === (v > 0) && ((a > 0) !== (v > 0) || Math.abs(pullX(b) - pullX(v)) < Math.abs(pullX(a) - pullX(v))) ? b : a);
-  const pullCell = t => sweep(t) ? (t.to > 0 ? 'blue' : 'green') : pullAt(t.from) + '|' + pullAt(t.to);
+  // 箭头只画一张图，所有场次共用，换场次不重画：长度每 2 像素一格，发不发黄光各一张；字另外贴上去
+  const MOVES = Array.from({ length: 22 }, (_, i) => (i + 1) * 2).map(x => x <= 35.2 ? x / 1.6 : 22 + (x - 35.2) / .26).filter(v => v <= 50);
+  const moveAt = m => Math.abs(m) < .5 ? 0 : Math.sign(m) * MOVES.reduce((a, b) => Math.abs(pullX(b) - pullX(Math.abs(m))) < Math.abs(pullX(a) - pullX(Math.abs(m))) ? b : a);
+  const pullCell = t => (t.flip ? 'f' : '') + moveAt(t.move);
   async function drawPulls(sheet) {
-    const k = 5 / 6, W = 165, H = 105, w = 82.5, cols = 20, img = new Image(), pairs = [...PULL_AT.flatMap(a => PULL_AT.map(b => [a, b])), [50, 50, 'blue'], [-50, -50, 'green']];
-    const says = ['平手', ...Array.from({ length: 100 }, (_, i) => [`蓝+${i + 1}`, `绿+${i + 1}`]).flat()], top = H * Math.ceil(pairs.length / cols);
-    const c = Object.assign(document.createElement('canvas'), { width: W * cols, height: top + H * Math.ceil(says.length / (cols * 2)) }), g = c.getContext('2d');
+    const k = 5 / 6, W = 165, H = 105, w = 110, cols = 20, img = new Image(), steps = [0, ...MOVES, ...MOVES.map(v => -v)], arts = [false, true].flatMap(flip => steps.map(move => ({ move, flip })));
+    const says = ['没动', ...Array.from({ length: 100 }, (_, i) => [`往蓝 ${i + 1}`, `往绿 ${i + 1}`]).flat()], top = H * Math.ceil(arts.length / cols);
+    const c = Object.assign(document.createElement('canvas'), { width: W * cols, height: top + H * Math.ceil(says.length / 30) }), g = c.getContext('2d');
     // 全部拼成一张再解码，比逐张快得多
-    img.src = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * cols}" height="${top}">${pairs.map(([from, to, full], i) => {
+    img.src = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * cols}" height="${top}">${arts.map((a, i) => {
       const x = i % cols * W, y = Math.floor(i / cols) * H;
-      sheet.map[full || from + '|' + to] = { x, y, width: W, height: H, anchorY: 102, mask: false };
-      return pullArt({ from, to, flip: from * to < 0, full: !!full }, true).replace(/width="198" height="126"/, `x="${x}" y="${y}" width="${W}" height="${H}"`);
+      sheet.map[(a.flip ? 'f' : '') + a.move] = { x, y, width: W, height: H, anchorY: 102, mask: false };
+      return pullArt(a, true).replace(/width="198" height="126"/, `x="${x}" y="${y}" width="${W}" height="${H}"`);
     }).join('')}</svg>`);
     await img.decode();
     g.drawImage(img, 0, 0);
     Object.assign(g, { textAlign: 'center', lineJoin: 'round', strokeStyle: '#10151c' });
     const font = 'PingFang SC,PingFang TC,Microsoft YaHei,Microsoft JhengHei,Noto Sans CJK SC,Noto Sans SC,sans-serif';
     says.forEach((s, i) => {
-      const x = i % (cols * 2) * w, y = top + Math.floor(i / (cols * 2)) * H, m = 49.5;
+      const x = i % 30 * w, y = top + Math.floor(i / 30) * H, m = 66;
       g.setTransform(k, 0, 0, k, x, y);
       sheet.map[s] = { x, y, width: w, height: H, anchorY: 102, mask: false };
-      Object.assign(g, { font: `800 33px ${font}`, fillStyle: '#fff', lineWidth: 7.5 });
+      Object.assign(g, { font: `800 30px ${font}`, fillStyle: '#fff', lineWidth: 7.5 });
       g.strokeText(s, m, 115); g.fillText(s, m, 115);
     });
     sheet.image = c;
@@ -451,7 +448,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   function pullLayer(near) {
     if (!pulls) drawPulls(pulls = { map: {} }).catch(e => console.warn('箭头没有画出来：' + e.message));
     return pulls.image && new deck.IconLayer({
-      id: 'tokens-pull', data: tokenList(near).flatMap(t => [pullCell(t), pullSay(t.to)].map(cell => ({ ...t, cell }))),
+      id: 'tokens-pull', data: tokenList(near).flatMap(t => [pullCell(t), pullSay(t.move)].map(cell => ({ ...t, cell }))),
       getPosition: t => t.d.position, getIcon: t => t.cell, sizeUnits: 'meters', getSize: t => t.meters, sizeMinPixels: minPx(),
       getPixelOffset: t => [t.nudge[0], t.nudge[1] + t.lift], iconAtlas: pulls.image, iconMapping: pulls.map, pickable: true
     });
@@ -552,7 +549,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     }
     // 常驻：楼站在区名左边，零件站在区名上面，两者不重叠；看全岛时没有区名，楼站在区中间，有零件的区让到零件左边。楼宽跟着格子走
     const u = tokenUnit(), focus = state.pin?.county, all = u === 'town' && !near && !focus, shift = d => u === 'county' && NUDGE[d.county] || [0, 0];
-    const kit = tokensOn() ? new Map(tokenList(near).map(t => [t.id, t])) : new Map();
+    const kit = tokensOn() ? new Map(tokenList(near).map(t => [u === 'county' ? t.county : t.id, t])) : new Map();
     const wide = Math.max(u === 'county' ? phone.matches ? 15 : 24 : all ? 12 : 9, .5 * HEX_M / metersPerPixel());
     let list = (u === 'county' ? countyLabels : townLabels).filter(d => !focus || u === 'county' || d.county === focus)
         .map(d => ({ d, county: d.county, town: u === 'county' ? undefined : d.text, pop: popOf(u, d), floors: floors(u, popOf(u, d)) }));
@@ -569,8 +566,9 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       getPixelOffset: t => {
         const [a, b] = shift(t.d);
         if (all) { const k = kit.get(t.county + t.town); return [k ? -(Math.max(minPx(), k.meters / metersPerPixel()) * (state.token === 'pull' ? .72 : .5) + wide * .5) : 0, 3]; }
-        const size = u === 'county' ? phone.matches ? 13 : 15 : t.town === state.pin?.town ? 17 : 13;
-        return [a - (t.d.text.length * size * .5 + 3 + wide * .5), b + size * .5];
+        const size = u === 'county' ? phone.matches ? 13 : 15 : t.town === state.pin?.town ? 17 : 13, k = kit.get(t.county + (t.town || ''));
+        const half = Math.max(t.d.text.length * size * .5, k ? Math.max(minPx(), k.meters / metersPerPixel()) * (state.token === 'pull' ? .62 : .5) : 0);   // 让开区名和零件里比较宽的那个
+        return [a - (half + 3 + wide * .5), b + size * .5];
       },
       iconAtlas: towers.image, iconMapping: towers.map, pickable: true, opacity: .9, updateTriggers: { getPixelOffset: [state.token, state.pin?.id, near, map.getZoom().toFixed(1)] }
     });
@@ -611,13 +609,12 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   };
   // 箭头怎么读：拿一个越过中线的例子，把各部分直接标在图上
   function pullKey(base) {
-    const X = v => 16 + (66 - pullX(v)) * 1.5, from = -12, to = 8;
     const t = (x, y, s, a = 'middle', c = '#a3adba') => `<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="12">${s}</text>`;
-    return `<svg class="pullkey" viewBox="0 0 230 120" role="img" aria-label="箭头：白圈是原本，箭头尖是这次，越过中线发黄光">
-      ${pullArt({ from, to, flip: true }, true).replace(/width="198" height="126"/, 'x="16" y="14" width="198" height="126"')}
-      ${t(37, 18, '← 蓝多', 'start', PARTY[KMT][1])}${t(115, 18, '中线')}${t(193, 18, '绿多 →', 'end', PARTY[DPP][1])}
-      ${t(X(from), 114, '原本', 'middle', '#eef1f5')}${t(X(to), 114, '这次', 'middle', '#eef1f5')}<path d="M115 98v6" stroke="#a3adba"/></svg>
-      <div class="note keep">原本 = ${base.map(e => e.year).join('、')} 总统${base.length > 1 ? '平均' : ''}；发黄光 = 越过中线；数字 = 这次蓝绿差几点</div>`;
+    return `<svg class="pullkey" viewBox="0 0 230 120" role="img" aria-label="箭头：中线是原本，箭头指向这次往哪边移，越过中线发黄光">
+      ${pullArt({ move: 14, flip: true }, true).replace(/width="198" height="126"/, 'x="16" y="14" width="198" height="126"')}
+      ${t(37, 18, '← 往蓝', 'start', PARTY[KMT][1])}${t(193, 18, '往绿 →', 'end', PARTY[DPP][1])}
+      ${t(115, 114, '中线 = 原本', 'middle', '#eef1f5')}</svg>
+      <div class="note keep">原本 = ${base.map(e => e.year).join('、')} 总统${base.length > 1 ? '平均' : ''}；箭头 = 这次往哪边移几点；发黄光 = 越过中线，换了一党领先。谁领先看底色</div>`;
   }
   // 常驻层的图例：高楼、原乡点线、雾（这一视图有雾才写）
   function standingKey(u) {
@@ -633,9 +630,8 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const crossed = state.token === 'pull' ? records(u).filter(r => kitOf(u).get(r.id).pull?.flip) : [], base = formerOf(state.election);
     const flips = state.token === 'fort' ? records(u).filter(r => kitOf(u).get(r.id).fort?.flip) : [], to = side => flips.filter(r => kitOf(u).get(r.id).fort.art === side);
     const names = (side, label, found = to(side), src = artUrl('kit/' + side)) => (list => `<div class="flip"><img src="${src}" alt=""><details><summary>${label} <b>${list.length}</b> ${u === 'county' ? '个县市' : '区'}</summary>${list.map(r => `<button data-go="${esc(r.id)}">${esc(nameOf(r))}</button>`).join('')}</details></div>`)(found);
-    const swing = (blue, from, to) => names('', blue ? '绿变蓝' : '蓝变绿', crossed.filter(r => (kitOf(u).get(r.id).pull.to > 0) === blue), svgUrl(pullArt({ from, to, flip: true })));
-    const pull = () => pullKey(base) + swing(true, -13, 11) + swing(false, 13, -11)
-      + `<div class="sweep">${[30, -30].map(v => `<img src="${svgUrl(pullArt({ from: v, to: v }))}" alt="">`).join('')}<span>整条涂满 = 两次都多 18 点以上</span></div>`
+    const swing = (blue, from) => names('', blue ? '绿变蓝' : '蓝变绿', crossed.filter(r => (kitOf(u).get(r.id).pull.to > 0) === blue), svgUrl(pullArt({ move: from, flip: true })));
+    const pull = () => pullKey(base) + swing(true, 14) + swing(false, -14)
       + (elections[state.election].kind === 'president' ? '' : `<div class="note keep">和总统选举比，含候选人因素</div>`);
     const note = { pull: empty ? '这一场之前没有总统直选，没法比' : `有一党没人参选的${what}不画`, age: at ? '' : '官方年龄资料从 2018 年起，这一场没有',
       coin: `2021 年每户申报所得排名，每级两成`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前 ${past.length} 场，蓝绿各赢几成` }[state.token];
