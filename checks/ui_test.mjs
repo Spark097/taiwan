@@ -87,15 +87,18 @@ const checks = {
     // 没有选区时点空白，不能报错
     await p.mouse.click(420, 820);
     await fly(p, TAIPEI, 10.8);
-    for (const [token, name] of [['pull', '箭头'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['pop', '人口'], ['mark', '标志'], ['', '事件']]) {
+    const ids = () => p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().map(l => l.id));
+    for (const [token, name] of [['pull', '箭头'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['mark', '标志'], ['', '事件']]) {
       await pick(p, 'token', token);
       await p.waitForTimeout(900);
       ok((await state(p, 'token') || '') === token, name + '没有切换成功');
+      const on = await ids();
+      ok(on.includes('towers') && on.includes('native'), name + '：高楼和原乡点线应一直显示');
       await clean(p, name);
       await shot(p, 'taipei-' + (token || 'event'));
     }
-    // 高楼：全岛只画人多的区，层数和另算的一致
-    await pick(p, 'token', 'pop');
+    // 高楼（常驻）：全岛只画人多的区，层数和另算的一致
+    await pick(p, 'token', 'pull');
     const towers = () => p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().find(l => l.id === 'towers').props.data.map(t => [t.id || t.county + (t.town || ''), t.floors]));
     const height = Object.fromEntries(towns.map(t => [t.county + t.town, Math.max(1, Math.round(t.pop / 25000))]));
     await p.waitForTimeout(500);
@@ -105,6 +108,14 @@ const checks = {
     const few = await towers();
     ok(few.length >= 15 && few.length < 80 && few.every(([id, n]) => n >= 4 && n === height[id]), '全岛画面的高楼数不对：' + few.length);
     await shot(p, 'pop-island');
+    // 雾跟着看的内容走：2026 县市长只有云林、花莲（验票前票数）起雾；2024 总统没有雾；看所得时换成报税少的区
+    ok((await ids()).includes('fog') && /验票前/.test(await p.innerText('#legend')), '2026 县市长应在云林、花莲起雾，图例写原因');
+    await pick(p, 'kind-of', 'president');
+    ok(!(await ids()).includes('fog'), '2024 总统不应起雾');
+    await pick(p, 'token', 'coin');
+    ok((await ids()).includes('fog') && /报税/.test(await p.innerText('#legend')), '看所得时应在报税少的区起雾');
+    await pick(p, 'kind-of', 'mayor');
+    await pick(p, 'election', 'mayor2026');
     await pick(p, 'token', 'pull');
     await fly(p, RENAI, 9.6);
     await p.mouse.move(...await point(p, RENAI));

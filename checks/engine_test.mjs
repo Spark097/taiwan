@@ -91,6 +91,7 @@ ok('推演：晚出场的群体在 enter 之前不动', () => {
 ok('图层栈：只能叠一种符号', () => {
   assert.deepEqual(stack({ base: 'b', overlay: { under: ['u'], over: ['o'] }, chrome: ['c'], labels: ['l'] }), ['b', 'u', 'c', 'l', 'o']);
   assert.throws(() => stack({ base: 'b', overlay: [{}, {}] }));
+  assert.deepEqual(stack({ base: 'b', standing: { under: ['su'], mid: ['sm'] }, overlay: { under: ['u'], mid: ['m'] }, chrome: ['c'] }), ['b', 'su', 'u', 'c', 'sm', 'm']);
 });
 ok('引擎不认得任何内容包', () => {
   const banned = /台湾|臺灣|taiwan|\b(county|counties|towns?|elections?|party|parties|kmt|dpp)\b|县|乡|选举|政党|惩罚|尼采|偿还|赎罪|punish|nietzsche/i;
