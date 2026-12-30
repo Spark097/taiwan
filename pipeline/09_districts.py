@@ -61,7 +61,7 @@ def main():
 
     def rows(d, level, extra):
         return [{**extra(k, r), "pop": int(r["pop"]), "area": round(r["area"], 2), "income": round(r["median"]),
-                 "rank": int(r["rank"]), "votes": {e: votes[e][level][k] for e in ELECTIONS}} for k, r in d.iterrows()]
+                 "rank": int(r["rank"]), "filers": int(r["units"]), "votes": {e: votes[e][level][k] for e in ELECTIONS}} for k, r in d.iterrows()]
     total = town["units"].sum()
     doc = {"income_all": round((town["median"] * town["units"]).sum() / total),
            "towns": rows(town, "town", lambda k, r: {"county": r["county"], "town": r["town"]}),

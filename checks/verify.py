@@ -192,6 +192,13 @@ check("地图标志都落在写明的乡镇", not off, f"{len(lm)} 个；不符 
 lost = sorted({p["art"] for p in lm if not (ROOT / f"web/art/{p['art']}.svg").exists()})
 check("每个地图标志都有插画", not lost, f"{len({p['art'] for p in lm})} 张；缺 {lost}")
 
+inc = pd.read_csv(ROOT / "raw/D4_income/income.csv", encoding="utf-8-sig", dtype=str)
+units = {r.iloc[0].replace("臺", "台"): int(r.iloc[2]) for _, r in inc[inc["村里"] == "合計"].iterrows()}
+twn = json.loads((ROOT / "web/data/districts.json").read_text(encoding="utf-8"))["towns"]
+off = [t["county"] + t["town"] for t in twn if units.get((t["county"] + t["town"]).replace("臺", "台")) != t["filers"]]
+fog = sum(t["filers"] / t["pop"] < .15 for t in twn)
+check("报税户数与官方表一致，起雾的区是少数", not off and 20 <= fog <= 50, f"起雾 {fog} 个；不符 {off[:6]}")
+
 kit = {"young", "middle", "old", *(f"coin{i}" for i in range(1, 6)), "blue2", "blue3", "battle", "green2", "green3", "flipblue", "flipgreen", "native"}
 check("区标识的徽章齐全", kit == {p.stem for p in (ROOT / "web/art/kit").glob("*.svg")}, f"{len(kit)} 张")
 

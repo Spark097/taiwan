@@ -126,6 +126,7 @@
   #pin .v { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
   #pin .note { color:var(--dim); font-size:12px; }
   .native { display:flex; align-items:center; gap:5px; font-size:12px; margin:5px 0; } .native i { flex:none; width:24px; height:24px; background:url(art/kit/native.svg) -41.9px -.2px / 66.6px 66.6px no-repeat; }
+  .native .mist { border-radius:5px; background:radial-gradient(ellipse at 30% 35%, #fff 0 20%, transparent 62%), radial-gradient(ellipse at 75% 70%, #f3f7fd 0 15%, transparent 60%), #7fb2ea; }
   #pin .rope { display:block; width:100%; max-width:340px; margin:0 auto 2px; }
   #pin a { color:#84b9f3; }
   #credit { right:12px; bottom:12px; max-width:430px; padding:5px 10px; font-size:11px; color:var(--dim); }
@@ -401,7 +402,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const inc = list.filter(r => r.income != null).sort((a, b) => a.income - b.income);
     for (const r of inc) {
       const n = Math.floor(inc.findIndex(x => x.income === r.income) / inc.length * 5);
-      out.get(r.id).coin = { art: `coin${n + 1}`, text: LEVEL[n], weight: Math.abs(n - 2), strong: n === 0 || n === 4 };
+      out.get(r.id).coin = { art: `coin${n + 1}`, text: LEVEL[n] + (foggy(r) ? '（报税的人少，看不全）' : ''), weight: Math.abs(n - 2) - (foggy(r) ? 3 : 0), dim: foggy(r), strong: !foggy(r) && (n === 0 || n === 4) };
     }
     for (const r of list) {
       const { blue, green } = camps(r, key), top = Math.max(blue, green) / (blue + green), side = blue >= green ? 'blue' : 'green', name = side === 'blue' ? '蓝' : '绿';
@@ -411,6 +412,8 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     }
     return kits[id] = out;
   }
+  // 每 100 人不到 15 户报税的区，所得只代表一小部分人；这条线是自己定的，不是官方标准
+  const filing = r => r.filers / r.pop * 100, foggy = r => !!r.town && filing(r) < 15;
   const tokensOn = () => state.layer === 'election' && !state.tour && state.token;
   const tokenUnit = () => unit() === 'county' ? 'county' : 'town';
 
@@ -630,6 +633,66 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     });
   }
 
+  // 迷雾：看所得时盖在报税人少的区上。先把这些格子画成柔边的范围，再乘上横向拉长的噪声
+  const FOG_KM = .25, FOG_MS = 5000, still = innerWidth <= 700 || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fogs = {};
+  const grain = (x, y, z) => { const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return n - Math.floor(n); };
+  function noise(x, y, z) {
+    let sum = 0, amp = .5, f = 1;
+    for (let o = 0; o < 4; o++, amp /= 2, f *= 2) {
+      const a = x * f, b = y * f, i = Math.floor(a), j = Math.floor(b), u = (a - i) ** 2 * (3 - 2 * (a - i)), v = (b - j) ** 2 * (3 - 2 * (b - j)), k = z + o;
+      sum += amp * ((grain(i, j, k) * (1 - u) + grain(i + 1, j, k) * u) * (1 - v) + (grain(i, j + 1, k) * (1 - u) + grain(i + 1, j + 1, k) * u) * v);
+    }
+    return sum / .9375;
+  }
+  function blur(a, w, h, r) {   // 横竖各平均一次，做两遍就接近高斯
+    const b = new Float32Array(a.length);
+    const pass = (from, to, n, m, step, jump) => {
+      for (let j = 0; j < m; j++) for (let i = 0, s = 0, at = j * jump; i < n + r; i++) {
+        if (i < n) s += from[at + i * step];
+        if (i > 2 * r) s -= from[at + (i - 2 * r - 1) * step];
+        if (i >= r) to[at + (i - r) * step] = s / (2 * r + 1);
+      }
+    };
+    for (let k = 0; k < 2; k++) { pass(a, b, w, h, 1, w); pass(b, a, h, w, w, 1); }
+    return a;
+  }
+  function fogOf(focus) {
+    const id = focus || 'all';
+    if (id in fogs) return fogs[id];
+    const cells = hexes.filter(h => (!focus || h.county === focus) && foggy(towns.get(h.county + h.town) || {}));
+    if (!cells.length) return fogs[id] = null;
+    const my = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI, back = y => Math.atan(Math.exp(y * Math.PI / 180)) * 360 / Math.PI - 90;
+    const rings = cells.map(h => h3.cellToBoundary(h.h3).map(([lat, lng]) => [lng, my(lat)])), all = rings.flat(), pad = .05, k = 102 / FOG_KM;   // 台湾一度经线约 102 公里
+    const w0 = Math.min(...all.map(p => p[0])) - pad, e0 = Math.max(...all.map(p => p[0])) + pad, s0 = Math.min(...all.map(p => p[1])) - pad, n0 = Math.max(...all.map(p => p[1])) + pad;
+    const w = Math.ceil((e0 - w0) * k), h = Math.ceil((n0 - s0) * k), g = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+    g.lineWidth = 2; g.beginPath();
+    for (const r of rings) { r.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((x - w0) * k, (n0 - y) * k)); g.closePath(); }
+    g.fill(); g.stroke();
+    const px = g.getImageData(0, 0, w, h).data, mask = blur(Float32Array.from({ length: w * h }, (_, i) => px[i * 4 + 3] / 255), w, h, 3);
+    const X0 = w0 * 102, Y0 = n0 * 102, images = (still ? [0] : [0, 1, 2]).map(z => {
+      const out = new ImageData(w, h), d = out.data;
+      for (let i = 0; i < mask.length; i++) {
+        d[i * 4] = 238; d[i * 4 + 1] = 244; d[i * 4 + 2] = 252;
+        if (mask[i] < .01) continue;
+        const x = X0 + i % w * FOG_KM + z * 2.5, y = Y0 - Math.floor(i / w) * FOG_KM, c = v => Math.min(1, Math.max(0, v));
+        const thin = c(2.6 * noise(x / 8, y / 3.6, z * 9) - .9) * .9, bank = c(3 * noise(x / 18, y / 7, 40) - 1.15) * .55;
+        d[i * 4 + 3] = 255 * mask[i] * (1 - .7 * (1 - thin) * (1 - bank));
+      }
+      return out;
+    });
+    return fogs[id] = { images, bounds: [w0, back(s0), e0, back(n0)] };
+  }
+  const fogOn = () => tokensOn() === 'coin' && tokenUnit() === 'town';
+  const fogShare = i => still ? 1 : Math.max(0, 1 - Math.min(...[-3, 0, 3].map(s => Math.abs(performance.now() / FOG_MS % 3 - i + s))));   // 三张轮流淡入淡出，看起来在飘
+  function fogLayers() {
+    const f = fogOf(state.pin?.county);
+    return f ? f.images.map((image, i) => new deck.BitmapLayer({ id: 'fog-' + i, image, bounds: f.bounds, opacity: fogShare(i), pickable: false })) : [];
+  }
+  if (!still) setInterval(() => {
+    if (!document.hidden && fogOn() && drawn.some(l => l?.id === 'fog-0')) overlay.setProps({ layers: drawn = drawn.map(l => l?.id?.startsWith('fog-') ? l.clone({ opacity: fogShare(+l.id.slice(4)) }) : l) });
+  }, 80);
+
   // 区标识：站在区名上面，大小跟格子走；挤不下的先不画，放大后再出现
   // 30 个山地原住民乡（区），行政院核定；另有 25 个平地原住民乡镇市没有列入
   const NATIVE = new Set(Object.entries({
@@ -667,6 +730,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const list = tokenList(near).flatMap(t => NATIVE.has(t.id) ? [t, { ...t, art: 'native' }] : [t]);
     return kitArt.image && new deck.IconLayer({
       id: 'tokens', data: list, getPosition: t => t.d.position, getIcon: t => 'kit/' + t.art, sizeUnits: 'meters', getSize: t => t.meters, sizeMinPixels: TOKEN_PX,
+      getColor: t => t.dim && t.art !== 'native' ? [255, 255, 255, 150] : [255, 255, 255, 255],   // 雾里的徽章若隐若现
       getPixelOffset: t => [t.nudge[0], t.nudge[1] - 8], iconAtlas: kitArt.image, iconMapping: kitArt.map, pickable: true
     });
   }
@@ -676,7 +740,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const line = (kind, art, text, note) => `<button data-token="${kind}" aria-pressed="${state.token === kind}" title="在地图上看${TOKEN[kind]}">${art ? `<img src="${artUrl('kit/' + art)}" alt="">` : '<i></i>'}<span><b>${TOKEN[kind]}：${text}</b><em>${note}</em></span></button>`;
     const fort = k.fort ? line('fort', k.fort.art, k.fort.text, `这场之前的蓝绿对比：蓝领先 ${n.blue} 场，绿领先 ${n.green} 场`) : '';
     return `${NATIVE.has(a.id) ? `<div class="native"><i></i>山地原住民乡<span class="note">全台 30 个之一</span></div>` : ''}<div class="kit">${fort}${at ? line('age', k.age?.art, k.age?.text || '和多数地方差不多', GEN.map(g => `${g[1]} ${pc(genShare(a.ages[at], g))}`).join('、') + `<br>全台 ${GEN.map(g => pc(genShare(allAges[at], g))).join('、')}`) : ''}
-      ${a.income == null ? '' : line('coin', k.coin.art, k.coin.text, `${fmt(a.income)} 千元${a.rank ? `，全台第 ${a.rank} / ${u === 'town' ? towns.size : counties.size}` : ''}`)}</div>`;
+      ${a.income == null ? '' : line('coin', k.coin.art, k.coin.text, `${fmt(a.income)} 千元${a.rank ? `，全台第 ${a.rank} / ${u === 'town' ? towns.size : counties.size}` : ''}${foggy(a) ? `<br>每 100 人只有 ${Math.round(filing(a))} 户报税，不代表全区` : ''}`)}</div>`;
   }
   const KEY = {
     age: [['young', '20–39'], ['middle', '40–59'], ['old', '60+']], coin: LEVEL.map((t, i) => [`coin${i + 1}`, t]),
@@ -690,7 +754,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const note = { age: at ? `哪个年龄层的比例比其他${what}突出；是「比别处多」，不是占多数。都不突出就不标` : '官方年龄资料从 2018 年起，这一场没有',
       coin: `每户申报所得的全台排名，每级两成的${what}（2021 年）`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前的 ${past.length} 场里，国民党和民进党谁票多：一方赢 85% 以上是铁票，不到 65% 是拉锯` }[state.token];
     return `<div class="tokens"><div class="note keep">地图上放什么</div>${seg('token', [...Object.entries(TOKEN), ['', '事件']], state.token || '')}`
-      + (state.token ? `${empty ? '' : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}</div>`}${empty || u === 'county' ? '' : `<div class="native"><i></i>山地原住民乡</div>${state.token === 'age' ? '<div class="note keep">这类乡青年比例高，又大多投国民党，别只看年龄</div>' : ''}`}<div class="note ${empty ? 'keep' : ''}">${note}${near() || empty ? '' : `。现在只标最突出的，放大看其他${what}`}</div>` : '<div class="note">显示历史事件和地图标志</div>') + '</div>';
+      + (state.token ? `${empty ? '' : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}</div>`}${empty || u === 'county' ? '' : `<div class="native"><i></i>山地原住民乡</div>${state.token === 'age' ? '<div class="note keep">这类乡青年比例高，又大多投国民党，别只看年龄</div>' : ''}`}${state.token === 'coin' && u === 'town' ? '<div class="native"><i class="mist"></i>起雾 = 报税的人少，所得看不全</div>' : ''}<div class="note ${empty ? 'keep' : ''}">${note}${near() || empty ? '' : `。现在只标最突出的，放大看其他${what}`}</div>` : '<div class="note">显示历史事件和地图标志</div>') + '</div>';
   }
   const near = () => map.getZoom() >= TOWN_ZOOM || unit() === 'county';
 
@@ -729,6 +793,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     id, data, getPath: d => d, getColor: color, widthUnits: 'pixels', getWidth: width, capRounded: true, jointRounded: true, pickable: false
   });
 
+  let drawn = [];
   function render() {
     drawReign();
     const near = map.getZoom() >= TOWN_ZOOM, byHex = unit() === 'hex', byTown = unit() === 'town';
@@ -746,7 +811,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         layer.id === 'events' ? pickEvent(object) : layer.id === 'badges' ? openLandmark(object) : select(recordOf(object));
       },
       getCursor: ({ isHovering }) => isHovering ? 'pointer' : 'grab',
-      layers: [
+      layers: drawn = [
         new deck.H3HexagonLayer({
           id: 'hex', data: hexes, getHexagon: h => h.h3, extruded: false, highPrecision: true, filled: true, stroked: true,
           getFillColor: colorOf, getLineColor: h => byHex && !state.tour ? [14, 17, 22, 150] : colorOf(h),   // 整区上色时把格子缝盖掉
@@ -759,6 +824,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         // 选中后只画所在县市的区界，其他县市的收起来
         unit() !== 'county' && !tour && lines('town-border', focus ? townEdgesOf.get(focus) || [] : townEdges, [0, 0, 0], focus || near ? 2.4 : 0.9),
         lines('county-border', countyEdges, [0, 0, 0, focus || tour ? 150 : 255], focus || tour ? 2 : near ? 6 : 3.4),
+        ...(fogOn() ? fogLayers() : []),   // 盖住地块和区界，区名和徽章在雾上面
         focus && lines('focus-back', outline(counties.get(focus)), [0, 0, 0], 9),
         focus && lines('focus', outline(counties.get(focus)), [255, 255, 255], 4),
         hovered && lines('hovered', outline(hovered), [255, 255, 255], 2),
