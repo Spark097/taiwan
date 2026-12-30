@@ -23,7 +23,16 @@ KIT={'young':(('#ff9a8a','#ef4444','#9b1c1c'),'青年',CAP),'middle':(('#ffe08a'
     **{f'coin{i+1}':(SLATE,t,''.join(coin(*p) for p in COINS[i])) for i,t in enumerate(('低','偏低','中等','偏高','高'))},
     'blue3':(BLUE,'铁票',fort('#338ced','#1c5ca6',1)),'blue2':(BLUE,'偏蓝',fort('#338ced','#1c5ca6',0)),'green3':(GREEN,'铁票',fort('#0aac23','#066b16',1)),'green2':(GREEN,'偏绿',fort('#0aac23','#066b16',0)),
     'battle':(('#fff1df','#e9d3b4','#5a3a22'),'拉锯',f'<g transform="translate(11 6) scale(.83)">{sword(0,"#338ced")}{sword(1,"#0aac23")}</g>')}
+# 翻盘：左上一角是原来的颜色，其余和字带是这次的颜色，金圈加闪电
+BOLT=f'<path d="M72 14L36 60h20L46 90 92 44H70L84 14z" fill="#ffd23f" {s(4)}/><path d="M73 21L47 54h16" fill="none" {s(3.5,"#fff4c4")}/>'
+FLIP={'flipgreen':(BLUE,GREEN,'翻绿'),'flipblue':(GREEN,BLUE,'翻蓝')}
 os.makedirs(OUT,exist_ok=True)
+for name,(old,new,label) in FLIP.items():
+    open(f'{OUT}/{name}.svg','w',encoding='utf-8').write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 136 136" width="256" height="256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset=".34" stop-color="{old[1]}"/><stop offset=".34" stop-color="{new[1]}"/></linearGradient></defs>
+<ellipse cx="65" cy="122" rx="38" ry="5" fill="#0005"/><circle cx="64" cy="62" r="56" fill="{I}"/><circle cx="64" cy="62" r="49.5" fill="url(#g)" stroke="#ffd23f" stroke-width="8"/><circle cx="64" cy="62" r="45" fill="none" {s(2)}/>
+{BOLT}
+<path d="M16 93h96l-7 13 7 13H16l7-13z" fill="{new[2]}" {s(2.5)}/><text x="64" y="113.5" font-size="21" font-weight="800" text-anchor="middle" fill="#fff" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Microsoft JhengHei,Noto Sans CJK SC,Noto Sans SC,sans-serif">{label}</text></svg>
+''')
 for name,((a,b,d),label,art) in KIT.items():
     open(f'{OUT}/{name}.svg','w',encoding='utf-8').write(f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 136 136" width="256" height="256"><defs><radialGradient id="g" cx=".5" cy=".3" r=".8"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></radialGradient></defs>
 <ellipse cx="65" cy="122" rx="38" ry="5" fill="#0005"/><circle cx="64" cy="62" r="54" fill="{d}" {s(2.5)}/><circle cx="64" cy="62" r="49" fill="url(#g)" stroke="#fff" stroke-width="4.5"/>
