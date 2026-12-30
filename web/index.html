@@ -132,6 +132,7 @@
   .usual { font-size:12px; margin:6px 0; } .usual .gens s { width:30px; } #pin .kit button > span { flex:1; min-width:0; }
   #pin .kit img.wide { height:42px; flex:none; }
   #legend .tokens .flip img[src^="data"] { width:58px; }
+  #legend .sweep { display:flex; align-items:center; gap:3px; font-size:12px; line-height:1.4; } #legend .sweep img { width:40px; flex:none; } #legend .sweep span { margin-left:4px; }
   #legend .tower { display:flex; align-items:center; gap:8px; margin-top:8px; font-size:12px; line-height:1.4; } #legend .tower svg { width:46px; flex:none; } #legend .tower .note { display:inline !important; }
   #pin .rope { display:block; width:100%; max-width:340px; margin:0 auto 2px; }
   #pin a { color:#84b9f3; }
@@ -400,16 +401,18 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const to = gap(r, key), past = formerOf(key).map(e => gap(r, e.key)).filter(v => v != null);
     if (to == null || !past.length) return null;
     const from = past.reduce((a, b) => a + b) / past.length, move = to - from, flip = from * to < 0;
-    return { from, to, move, flip, text: `${lead(to)}${flip ? '，越过中线' : ''}`, note: `原本${lead(from)}，这次${Math.abs(move) < .5 ? '几乎没动' : `往${move > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(move))} 点`}`, weight: Math.abs(move) + (flip ? 100 : 0), strong: flip };
+    return { from, to, move, flip, text: `${lead(to)}${flip ? '，越过中线' : sweep({ from, to }) ? '，一边倒' : ''}`, note: `原本${lead(from)}，这次${Math.abs(move) < .5 ? '几乎没动' : `往${move > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(move))} 点`}`, weight: Math.abs(move) + (flip ? 100 : 0), strong: flip };
   }
   // 蓝在左、绿在右，和卡片里的绳子一致；差 22 点以上停在边上
   const pullSay = v => Math.abs(v) < .5 ? '平手' : (v > 0 ? '蓝+' : '绿+') + Math.round(Math.abs(v));
+  // 一边倒：原本和这次都是同一边多 18 点以上，两头挤在长条边上看不出移动，改成整条涂满
+  const sweep = p => p.from * p.to > 0 && Math.min(Math.abs(p.from), Math.abs(p.to)) >= 18;
   function pullArt({ from, to, flip }, bare) {
     const K = '#10151c', X = v => Math.round(60 - Math.max(-22, Math.min(22, v)) * 1.85), a = X(from), b = X(to), d = Math.sign(b - a), L = Math.abs(b - a), h = Math.min(13, L * .6), q = b - d * h;
-    const ink = PARTY[to > from ? KMT : DPP][1];
+    const ink = v => PARTY[v > 0 ? KMT : DPP][1];
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 132 84" width="198" height="126">${flip ? '<rect x="1" y="9" width="118" height="46" rx="23" fill="#ffd23f"/>' : ''}
-      <rect x="8" y="16" width="104" height="32" rx="16" fill="${K}"/><path d="M60 19H24a13 13 0 0 0 0 26H60z" fill="#a9cbf4"/><path d="M60 19H96a13 13 0 0 1 0 26H60z" fill="#9fd9a8"/><path d="M60 12V52" stroke="${K}" stroke-width="3.5"/>
-      ${L < 7 ? '' : `<path d="M${a} 27.500H${q}V22L${b} 32L${q} 42V36.500H${a}Z" fill="${ink}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/>`}<circle cx="${a}" cy="32" r="6.5" fill="#fff" stroke="${K}" stroke-width="3"/>
+      ${sweep({ from, to }) ? `<rect x="6" y="14" width="108" height="36" rx="18" fill="${K}"/><rect x="11" y="19" width="98" height="26" rx="13" fill="${ink(to)}" stroke="#fff" stroke-width="5"/>` : `<rect x="8" y="16" width="104" height="32" rx="16" fill="${K}"/><path d="M60 19H24a13 13 0 0 0 0 26H60z" fill="#a9cbf4"/><path d="M60 19H96a13 13 0 0 1 0 26H60z" fill="#9fd9a8"/><path d="M60 12V52" stroke="${K}" stroke-width="3.5"/>
+      ${L < 7 ? '' : `<path d="M${a} 27.500H${q}V22L${b} 32L${q} 42V36.500H${a}Z" fill="${ink(to - from)}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/>`}<circle cx="${a}" cy="32" r="6.5" fill="#fff" stroke="${K}" stroke-width="3"/>`}
       ${bare ? '' : `<text x="60" y="77" font-size="22" font-weight="800" text-anchor="middle" fill="#fff" stroke="${K}" stroke-width="5" paint-order="stroke" stroke-linejoin="round" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Microsoft JhengHei,Noto Sans CJK SC,Noto Sans SC,sans-serif">${pullSay(to)}</text>`}</svg>`;
   }
   const svgUrl = s => 'data:image/svg+xml,' + encodeURIComponent(s);
@@ -876,9 +879,9 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const flips = state.token === 'fort' ? records(u).filter(r => kitOf(u).get(r.id).fort?.flip) : [], to = side => flips.filter(r => kitOf(u).get(r.id).fort.art === side);
     const names = (side, label, found = to(side), src = artUrl('kit/' + side)) => (list => `<div class="flip"><img src="${src}" alt=""><details><summary>${label} <b>${list.length}</b> ${u === 'county' ? '个县市' : '区'}</summary>${list.map(r => `<button data-go="${esc(r.id)}">${esc(nameOf(r))}</button>`).join('')}</details></div>`)(found);
     const swing = (blue, from, to) => names('', blue ? '绿变蓝' : '蓝变绿', crossed.filter(r => (kitOf(u).get(r.id).pull.to > 0) === blue), svgUrl(pullArt({ from, to, flip: true })));
-    const pull = () => swing(true, -13, 11) + swing(false, 13, -11) + `<div class="note keep">白圈是原本的位置（${base.map(e => e.year).join('、')} 总统选举${base.length > 1 ? '平均' : ''}），箭头指到这一场。往左是往蓝移，往右是往绿移；越过中线才算变色，会发黄光。绿的区箭头往左 = 蓝追近了，但还是绿赢</div>`
+    const pull = () => swing(true, -13, 11) + swing(false, 13, -11) + `<div class="note keep">白圈是原本的位置（${base.map(e => e.year).join('、')} 总统选举${base.length > 1 ? '平均' : ''}），箭头指到这一场。往左是往蓝移，往右是往绿移；越过中线才算变色，会发黄光。绿的区箭头往左 = 蓝追近了，但还是绿赢</div><div class="sweep">${[30, -30].map(v => `<img src="${svgUrl(pullArt({ from: v, to: v }))}" alt="">`).join('')}<span>整条涂满 = 一边倒，原本和这次都多 18 点以上</span></div>`
       + (elections[state.election].kind === 'president' ? '' : `<div class="note keep">和总统选举比，里面有候选人的因素，不等于民意变了</div>`);
-    const note = { pull: empty ? '这一场之前没有总统直选，没法比' : `数字是国民党和民进党相差几个百分点，差 22 点以上停在边上；有一党没人参选的${what}不画`, age: at ? `徽章上的数字是占 20 岁以上人口的比例，明显比平常的${what}多才挂；刚过线和没过线的其实差不多` : '官方年龄资料从 2018 年起，这一场没有',
+    const note = { pull: empty ? '这一场之前没有总统直选，没法比' : `数字是国民党和民进党相差几个百分点，长条只画到差 22 点；有一党没人参选的${what}不画`, age: at ? `徽章上的数字是占 20 岁以上人口的比例，明显比平常的${what}多才挂；刚过线和没过线的其实差不多` : '官方年龄资料从 2018 年起，这一场没有',
       coin: `每户申报所得的全台排名，每级两成的${what}（2021 年）`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前的 ${past.length} 场里，国民党和民进党谁票多：一方赢 85% 以上是铁票，不到 65% 是拉锯` }[state.token];
     const tower = state.token ? `<div class="tower"><svg viewBox="0 0 132 ${TOWER_H}">${[1, 6, 22].map((n, i) => `<g transform="translate(${i * 44} 0)">${towerArt(n)}</g>`).join('')}</svg><span>楼越高，人越多<br><span class="note">${u === 'county' ? '每 20 万人一层' : '每 2.5 万人一层'}（2021 年人口）</span></span></div>` : '';
     return `<div class="tokens">${tower}<div class="note keep">地图上放什么</div>${seg('token', [...Object.entries(TOKEN), ['', '事件']], state.token || '')}`
