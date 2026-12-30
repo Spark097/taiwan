@@ -36,6 +36,7 @@ node checks/ui_test.mjs         # 界面检查：开浏览器走一遍并截图�
 | [docs/data.md](docs/data.md) | 数据来源、处理规则、已知限制、怎么换成官方最新数据 |
 | [docs/elections.md](docs/elections.md) | 得票、公投、投票率、年龄，以及区标识的算法和门槛 |
 | [docs/events.md](docs/events.md) | 历史事件、人物支线、地图标志 |
+| [docs/info.md](docs/info.md) | 页面上的信息，哪些能做成零件 |
 | [docs/spec-phase1.md](docs/spec-phase1.md) | 第一阶段的原始规格，只留作记录 |
 
 ## 授权
