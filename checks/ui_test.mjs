@@ -57,6 +57,28 @@ function crossings(key) {
   return n;
 }
 
+// 拔河绳：第三人（两大党以外得票最多的候选人）得票 ≥ 25% 的区数
+function ropes(key) {
+  return towns.filter(t => {
+    const rows = (key in recent ? t.votes[key] : all[key].towns[t.county + t.town]) || [], total = rows.reduce((a, [, n]) => a + n, 0);
+    const third = rows.filter(([i]) => !['中國國民黨', '民主進步黨'].includes(all[key].candidates[i].party)).reduce((a, [, n]) => Math.max(a, n), 0);
+    return total && third / total >= .25;
+  }).length;
+}
+// 公投箭头：用该场选举各区民进党得票率，按票数加权画直线推估同意率；实际减推估就是箭头
+const ballots = load('ballots');
+function refArrows(key) {
+  const c = ballots.cases.find(x => x.key === key), dpp = t => {
+    const rows = (c.ref in recent ? t.votes[c.ref] : all[c.ref].towns[t.county + t.town]) || [], total = rows.reduce((a, [, n]) => a + n, 0);
+    const mine = rows.filter(([i]) => all[c.ref].candidates[i].party === '民主進步黨');   // 民进党没人参选的区不算
+    return total && mine.length ? mine.reduce((a, [, n]) => a + n, 0) / total : null;
+  };
+  const pts = ballots.towns.map((id, i) => { const v = ballots.votes[key][i], t = towns.find(t => t.county + t.town === id); return t && v && v[0] + v[1] ? { id, x: dpp(t), y: v[0] / (v[0] + v[1]), w: v[0] + v[1] } : null; }).filter(q => q && q.x != null);
+  const W = pts.reduce((a, q) => a + q.w, 0), mx = pts.reduce((a, q) => a + q.w * q.x, 0) / W, my = pts.reduce((a, q) => a + q.w * q.y, 0) / W;
+  const k = pts.reduce((a, q) => a + q.w * (q.x - mx) * (q.y - my), 0) / pts.reduce((a, q) => a + q.w * (q.x - mx) ** 2, 0);
+  return new Map(pts.map(q => { const g = my + k * (q.x - mx); return [q.id, { move: (q.y - g) * 100, flip: (g - .5) * (q.y - .5) < 0 }]; }));
+}
+
 // ---------- 浏览器 ----------
 const browser = await chromium.launch();
 async function open(options, hash = '') {
@@ -102,7 +124,7 @@ const checks = {
     await p.mouse.click(420, 820);
     await fly(p, TAIPEI, 10.8);
     const ids = () => p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().map(l => l.id));
-    for (const [token, name] of [['pull', '箭头'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['mark', '标志'], ['', '事件']]) {
+    for (const [token, name] of [['pull', '箭头'], ['rope', '拔河'], ['fort', '票仓'], ['age', '年龄'], ['coin', '所得'], ['mark', '标志'], ['', '事件']]) {
       await pick(p, 'token', token);
       await p.waitForTimeout(900);
       ok((await state(p, 'token') || '') === token, name + '没有切换成功');
@@ -166,10 +188,20 @@ const checks = {
       }
     }
     ok(seen === Object.keys(all).length, `应有 ${Object.keys(all).length} 场，只看到 ${seen} 场`);
-    await pick(p, 'election', 'legislator2024');
-    await pick(p, 'trend', '民主進步黨');
-    await clean(p, '增减');
-    await shot(p, 'trend');
+    // 拔河绳：第三人 ≥ 25% 的区数和另算的一致；底色不再有「民进党 ±」
+    ok(!(await p.$('#legend [data-trend]')), '「民进党 ±」底色应已拿掉');
+    await pick(p, 'kind-of', 'president');
+    await pick(p, 'token', 'rope');
+    for (const key of ['president2000', 'president2024']) {
+      await pick(p, 'election', key); await p.waitForTimeout(800);
+      const n = (await p.innerText('#legend')).match(/三方拔河\s*(\d+)/)?.[1];
+      ok(+n === ropes(key), `${key} 三方拔河：画面 ${n ?? '没写'}，另算 ${ropes(key)}`);
+      ok(await p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().some(l => l.id === 'tokens-rope')), key + '：地图上应有拔河绳');
+      ok(await p.$('#legend svg.rope'), key + '：图例应有全台拔河绳');
+    }
+    await clean(p, '拔河');
+    await shot(p, 'rope');
+    await pick(p, 'token', 'pull');
   },
   // 县市、格子、公投、旧连结
   async 单位与公投() {
@@ -180,8 +212,17 @@ const checks = {
       await p.click(`[data-refyear="${year}"]`);
       await clean(p, year + ' 公投');
     }
-    await pick(p, 'residual', '1');
-    await clean(p, '不跟党走');
+    // 公投箭头：方向、越过一半和另算的一致
+    await p.click('[data-refyear="2018"]'); await pick(p, 'token', 'pull'); await fly(p, TAIPEI, 10.8); await p.waitForTimeout(1500);
+    const key = await state(p, 'ref'), want = refArrows(key);
+    const got = await p.evaluate(() => (window.__civ.overlay._deck.layerManager.getLayers().find(l => l.id === 'tokens-pull')?.props.data || []).filter(t => /^r/.test(t.cell)).map(t => [t.id, t.move, t.flip]));
+    ok(got.length >= 5, '公投图上应有箭头，只有 ' + got.length);
+    const off = got.filter(([id, m, f]) => !want.has(id) || Math.abs(want.get(id).move - m) > .01 || want.get(id).flip !== f);
+    ok(!off.length, '公投箭头和另算不符：' + off.slice(0, 3).map(x => x[0]).join('、'));
+    const flips = [...want.values()].filter(v => v.flip).length, legendText = await p.innerText('#legend');
+    ok(flips ? legendText.includes(`${flips} 区过不过半和推估相反`) : !/过不过半和推估相反/.test(legendText), `公投越过一半应是 ${flips} 区`);
+    await clean(p, '公投箭头');
+    await shot(p, 'ref-pull');
     await pick(p, 'kind-of', 'mayor');
     ok(await state(p, 'layer') === 'election', '切回选举失败');
     await pick(p, 'election', 'mayor2026');

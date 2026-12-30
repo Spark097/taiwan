@@ -1928,10 +1928,7 @@
    "at": "2001-12-01",
    "type": "system",
    "vote": "legislator2001",
-   "trend": {
-    "party": "民主進步黨",
-    "base": "legislator1998"
-   },
+   "since": "last",
    "roles": {
     "dpp": "第一次成为国会最大党，但没有过半",
     "kmt": "立委从 123 席掉到 68 席，但泛蓝合计仍过半"
@@ -2026,10 +2023,7 @@
    "at": "2005-12-03",
    "type": "system",
    "vote": "mayor2006",
-   "trend": {
-    "party": "民主進步黨",
-    "base": "mayor2002"
-   },
+   "since": "last",
    "roles": {
     "dpp": "执政疲态与弊案，地方版图萎缩",
     "kmt": "马英九接党主席后首战，拿下 14 个县市"
@@ -2215,10 +2209,7 @@
    "at": "2012-01-14",
    "type": "system",
    "vote": "president2012",
-   "trend": {
-    "party": "民主進步黨",
-    "base": "president2008"
-   },
+   "since": "last",
    "roles": {
     "dpp": "没赢，但票回来了",
     "kmt": "马英九以 51.6% 连任，但票已减少"
@@ -2663,10 +2654,7 @@
    "at": "2022-11-26",
    "type": "system",
    "vote": "mayor2022",
-   "trend": {
-    "party": "民主進步黨",
-    "base": "mayor2018"
-   },
+   "since": "last",
    "ref": "ref2022-1",
    "roles": {
     "dpp": "总统大胜两年后，地方又大败",
@@ -2902,10 +2890,7 @@
    "at": "2026-11-28",
    "type": "system",
    "vote": "mayor2026",
-   "trend": {
-    "party": "民主進步黨",
-    "base": "president2024"
-   },
+   "since": "pres",
    "disputed": "有媒体把民进党在其他县市的胜选归功于洋流外溢；也有党内人士认为支持者太高调，反而激起对手投票。柯文哲说它和韩流的手法相似；民进党的王世坚说它从绿营基本盘凝聚，结构不同。",
    "roles": {
     "shen": "从不被看好到逼近，但没有拿下台北",
