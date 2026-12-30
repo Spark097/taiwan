@@ -127,6 +127,7 @@
   #pin .note { color:var(--dim); font-size:12px; }
   .native { display:flex; align-items:center; gap:5px; font-size:12px; margin:5px 0; } .native i { flex:none; width:24px; height:24px; background:url(art/kit/native.svg) -41.9px -.2px / 66.6px 66.6px no-repeat; }
   .native .mist { border-radius:5px; background:radial-gradient(ellipse at 30% 35%, #fff 0 20%, transparent 62%), radial-gradient(ellipse at 75% 70%, #f3f7fd 0 15%, transparent 60%), #7fb2ea; }
+  .native .grey { background:radial-gradient(ellipse at 30% 35%, #a3b0c3 0 20%, transparent 62%), radial-gradient(ellipse at 75% 70%, #94a2b6 0 15%, transparent 60%), #8a6a55; }
   #pin .rope { display:block; width:100%; max-width:340px; margin:0 auto 2px; }
   #pin a { color:#84b9f3; }
   #credit { right:12px; bottom:12px; max-width:430px; padding:5px 10px; font-size:11px; color:var(--dim); }
@@ -414,6 +415,8 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
   }
   // 每 100 人不到 15 户报税的区，所得只代表一小部分人；这条线是自己定的，不是官方标准
   const filing = r => r.filers / r.pop * 100, foggy = r => !!r.town && filing(r) < 15;
+  const mistOf = r => { const t = r.town && towns.get(r.county + r.town); return t && foggy(t) ? t : null; };   // 格子看所在乡镇
+  const MIST = '<div class="native"><i class="mist"></i>起雾 = 报税的人少，所得看不全</div>';
   const tokensOn = () => state.layer === 'election' && !state.tour && state.token;
   const tokenUnit = () => unit() === 'county' ? 'county' : 'town';
 
@@ -683,11 +686,13 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     });
     return fogs[id] = { images, bounds: [w0, back(s0), e0, back(n0)] };
   }
-  const fogOn = () => tokensOn() === 'coin' && tokenUnit() === 'town';
+  const fogOn = () => (tokensOn() === 'coin' || state.layer === 'income' && !state.tour) && unit() !== 'county';
   const fogShare = i => still ? 1 : Math.max(0, 1 - Math.min(...[-3, 0, 3].map(s => Math.abs(performance.now() / FOG_MS % 3 - i + s))));   // 三张轮流淡入淡出，看起来在飘
+  // 所得图层里越浅代表所得越高，白雾会被看成最高的一级，改用灰雾
   function fogLayers() {
     const f = fogOf(state.pin?.county);
-    return f ? f.images.map((image, i) => new deck.BitmapLayer({ id: 'fog-' + i, image, bounds: f.bounds, opacity: fogShare(i), pickable: false })) : [];
+    return f ? f.images.map((image, i) => new deck.BitmapLayer({ id: 'fog-' + i, image, bounds: f.bounds, opacity: fogShare(i), pickable: false,
+      tintColor: state.layer === 'income' ? [138, 152, 172] : [255, 255, 255] })) : [];
   }
   if (!still) setInterval(() => {
     if (!document.hidden && fogOn() && drawn.some(l => l?.id === 'fog-0')) overlay.setProps({ layers: drawn = drawn.map(l => l?.id?.startsWith('fog-') ? l.clone({ opacity: fogShare(+l.id.slice(4)) }) : l) });
@@ -754,7 +759,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const note = { age: at ? `哪个年龄层的比例比其他${what}突出；是「比别处多」，不是占多数。都不突出就不标` : '官方年龄资料从 2018 年起，这一场没有',
       coin: `每户申报所得的全台排名，每级两成的${what}（2021 年）`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前的 ${past.length} 场里，国民党和民进党谁票多：一方赢 85% 以上是铁票，不到 65% 是拉锯` }[state.token];
     return `<div class="tokens"><div class="note keep">地图上放什么</div>${seg('token', [...Object.entries(TOKEN), ['', '事件']], state.token || '')}`
-      + (state.token ? `${empty ? '' : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}</div>`}${empty || u === 'county' ? '' : `<div class="native"><i></i>山地原住民乡</div>${state.token === 'age' ? '<div class="note keep">这类乡青年比例高，又大多投国民党，别只看年龄</div>' : ''}`}${state.token === 'coin' && u === 'town' ? '<div class="native"><i class="mist"></i>起雾 = 报税的人少，所得看不全</div>' : ''}<div class="note ${empty ? 'keep' : ''}">${note}${near() || empty ? '' : `。现在只标最突出的，放大看其他${what}`}</div>` : '<div class="note">显示历史事件和地图标志</div>') + '</div>';
+      + (state.token ? `${empty ? '' : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}</div>`}${empty || u === 'county' ? '' : `<div class="native"><i></i>山地原住民乡</div>${state.token === 'age' ? '<div class="note keep">这类乡青年比例高，又大多投国民党，别只看年龄</div>' : ''}`}${state.token === 'coin' && u === 'town' ? MIST : ''}<div class="note ${empty ? 'keep' : ''}">${note}${near() || empty ? '' : `。现在只标最突出的，放大看其他${what}`}</div>` : '<div class="note">显示历史事件和地图标志</div>') + '</div>';
   }
   const near = () => map.getZoom() >= TOWN_ZOOM || unit() === 'county';
 
@@ -1110,7 +1115,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         if (c) rows.push(['增减', pts(c.d)]);
       }
       if (state.layer === 'age') for (const k of ['young', 'old']) rows.push([AGE[k][0], pc(ageOf(r, k))]);
-      if (state.layer === 'income') rows.push(['所得中位数', fmt(r.income, ' 千元')]);
+      if (state.layer === 'income') rows.push(['所得中位数', fmt(r.income, ' 千元')], ...(mistOf(r) ? [['起雾', '报税的人少，看不全']] : []));
       if (state.layer === 'pop') rows.push(['人口', fmt(r.pop, ' 人')], ['密度', fmt(r.pop / r.area, ' 人/km²')]);
       if (state.layer === 'terrain') rows.push(['地形', r.terrain ? TERRAIN[r.terrain][0] : '无资料'], ['海拔', fmt(r.elev, ' m')]);
       tip.innerHTML = `<h3>${esc(nameOf(r))}</h3>` + (r.city ? `<div class="city">★ 城市：${esc(r.city)}</div>` : '')
@@ -1330,7 +1335,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     if (r.income == null) return '<h4>经济</h4>无资料';
     const all = districts.income_all, diff = Math.round((r.income / all - 1) * 100);
     const c = counties.get(r.county), rank = r.rank ? `<div class="note">全台第 ${r.rank} / ${r.town ? towns.size : counties.size} 名</div>` : '';
-    return `<h4>经济：每户申报所得中位数</h4><div class="v"><span class="big">${fmt(r.income)} 千元</span><span>${diff >= 0 ? '高' : '低'}于全台 ${Math.abs(diff)}%</span></div>${rank}
+    return `<h4>经济：每户申报所得中位数</h4><div class="v"><span class="big">${fmt(r.income)} 千元</span><span>${diff >= 0 ? '高' : '低'}于全台 ${Math.abs(diff)}%</span></div>${rank}${state.layer !== 'election' && mistOf(r) ? `<div class="native"><i class="mist grey"></i>${r.h3 ? '所在乡镇' : ''}每 100 人只有 ${Math.round(filing(mistOf(r)))} 户报税，不代表全区</div>` : ''}
       <div class="note">${r.town ? `${esc(r.county)} ${fmt(c.income)} · ` : ''}全台 ${fmt(all)}（各区中位数加权平均）</div>
       <div class="note">2021 年居民申报的所得，不代表当地产值</div>`;
   }
@@ -1509,7 +1514,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     if (state.layer === 'age') return ageLegend(units, u);
     if (state.layer === 'income') {
       const { inc, lo, hi } = scales[u];
-      return units + '<h2>每户申报所得中位数（千元）</h2>' + bar(ORANGE) + ends((u === 'county' ? '' : '≤') + fmt(lo), (u === 'county' ? '' : '≥') + fmt(hi))
+      return units + '<h2>每户申报所得中位数（千元）</h2>' + bar(ORANGE) + ends((u === 'county' ? '' : '≤') + fmt(lo), (u === 'county' ? '' : '≥') + fmt(hi)) + (u === 'county' ? '' : MIST.replace('mist', 'mist grey'))
         + '<div class="opt">' + [0.1, 0.25, 0.5, 0.75, 0.9].map(p => {
           const v = quantile(inc, p);
           return `<div class="row"><span class="sw" style="background:rgb(${ramp(ORANGE, incT(v))})"></span>P${p * 100}：${fmt(v)}</div>`;
