@@ -10,7 +10,7 @@
 
 - `pipeline/`：Python，把原始数据做成 `web/packs/taiwan/data/*.json`，也画徽章和插画
 - `web/index.html`：外壳；`web/packs/taiwan/`：台湾的全部内容（`pack.js`、样式、数据、插画）
-- `web/engine/`：和内容无关的引擎，同一份也用在 spark097/europe-sim（推演）。不能出现任何内容包专用的字眼；改了它，要同步到那边并在两边都跑检查
+- `web/engine/`：和内容无关的引擎，不能出现任何内容包专用的字眼。它最初和 spark097/europe-sim 共用，现在各自维护：改了它只在这边跑检查，不同步到那边
 - `checks/`：检查脚本；`docs/`：架构、数据、选举、事件说明
 
 前端是没有构建步骤的 JavaScript 模块，管线是 Python；不为换语言重写。

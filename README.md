@@ -4,7 +4,7 @@
 
 线上版：https://spark097.github.io/taiwan/
 
-同一套引擎也用在[欧洲推演地图](https://spark097.github.io/europe-sim/)（另一个仓库 spark097/europe-sim）。
+引擎最初和[欧洲推演地图](https://spark097.github.io/europe-sim/)（另一个仓库 spark097/europe-sim）共用，现在各自维护，不再同步。
 
 ## 使用
 
