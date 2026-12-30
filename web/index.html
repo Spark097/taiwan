@@ -125,6 +125,7 @@
   #pin .meter i { display:block; height:100%; }
   #pin .v { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
   #pin .note { color:var(--dim); font-size:12px; }
+  #pin .rope { display:block; width:100%; max-width:340px; margin:0 auto 2px; }
   #pin a { color:#84b9f3; }
   #credit { right:12px; bottom:12px; max-width:430px; padding:5px 10px; font-size:11px; color:var(--dim); }
   #credit summary { cursor:pointer; } #credit a { color:inherit; }
@@ -1045,12 +1046,29 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     tip.style.top = Math.max(4, Math.min(y + 12, innerHeight - h - 8)) + 'px';
   }
 
+  // 拔河：整条绳是全部选票，蓝在左、绿在右，其他人里票最多的站中间，再其余的合成深灰一段
+  const PAWN = (c, x, base, h) => `<g transform="translate(${(x - h * .375).toFixed(1)} ${(base - h * .97).toFixed(1)}) scale(${(h / 32).toFixed(3)})" fill="${c}" stroke="#10151c" stroke-width="1.8"><path d="M12 2a6 6 0 0 1 4 10.5c0 5 2 8 4 11H4c2-3 4-6 4-11A6 6 0 0 1 12 2z"/><rect x="2.5" y="23" width="19" height="7" rx="2"/></g>`;
+  const thirdOf = t => t.rows.find(v => !BIG.includes(v.c.party));
+  function rope(t) {
+    const sum = p => t.rows.filter(v => v.c.party === p).reduce((a, v) => a + v.share, 0);
+    const b = sum(KMT), g = sum(DPP), third = thirdOf(t), v = third?.share || 0, rest = Math.max(0, 1 - b - g - v);
+    const L = 40, W = 240, x1 = L + b * W, x2 = x1 + v * W, x3 = x2 + rest * W, mid = (x1 + x2) / 2, tall = 20 + 34 * Math.min(1, v * 2.2);
+    const seg = (a, z, c) => z - a > .5 ? `<path d="M${a.toFixed(1)} 58H${z.toFixed(1)}" stroke="${c}" stroke-width="11"/><path d="M${a.toFixed(1)} 58H${z.toFixed(1)}" stroke="#0004" stroke-width="11" stroke-dasharray="2 9"/>` : '';
+    const top = t.rows[0].c.party, [cx, cy] = top === KMT ? [20, 37] : top === DPP ? [300, 37] : [mid, 63 - tall * .97];
+    const pc = x => (x * 100).toFixed(1) + '%', says = [b && `国民党 ${pc(b)}`, v && `${third.c.name} ${pc(v)}`, rest > .0005 && `其余 ${pc(rest)}`, g && `民进党 ${pc(g)}`].filter(Boolean).join('，');
+    return `<svg class="rope" viewBox="0 0 320 108" role="img" aria-label="${esc(says)}"><title>${esc(says)}</title>
+      <path d="M32 58H288" stroke="#10151c" stroke-width="17" stroke-linecap="round"/>${seg(L, x1, PARTY[KMT][1])}${third ? seg(x1, x2, partyOf(third.c)[1]) : ''}${seg(x2, x3, '#56616e')}${seg(x3, L + W, PARTY[DPP][1])}
+      <path d="M160 72v16" stroke="#fff" stroke-width="3"/><text x="160" y="103" font-size="13" fill="#a9b4c0" text-anchor="middle">一半</text>
+      ${b ? PAWN(PARTY[KMT][1], 20, 88, 50) : ''}${g ? PAWN(PARTY[DPP][1], 300, 88, 50) : ''}${v > .03 ? PAWN(partyOf(third.c)[1], mid, 64, tall) : ''}
+      ${v > .03 || BIG.includes(top) ? `<path d="M${(cx - 10).toFixed(1)} ${cy.toFixed(1)}l-2-12 7 5 5-9 5 9 7-5-2 12z" fill="#ffd23f" stroke="#10151c" stroke-width="2" stroke-linejoin="round"/>` : ''}</svg>`;
+  }
+
   function voteBlock(r, key) {
     const e = elections[key], t = result(r, key);
     if (!t) return `<h4>${esc(e.name)}</h4>无资料`;
-    return `<h4>${esc(e.name)}（${r.h3 && !e.coarse ? '约 ' : ''}${fmt(Math.round(t.total))} 票${pollOf(r, key) == null ? '' : ` · ${r.h3 ? '所在乡镇' : ''}投票率 ${(pollOf(r, key) * 100).toFixed(1)}%`}）</h4>` + t.rows.slice(0, 3).map(v =>
-        `<div class="v"><span>${dot(v.c)}${esc(v.c.name)}${v.c.sum ? `（${partyOf(v.c)[0]}）` : ''}${v.c.won ? ' <span class="note">当选</span>' : ''}</span><span>${(v.share * 100).toFixed(1)}%</span></div>
-         <div class="meter"><i style="width:${v.share * 100}%;background:${partyOf(v.c)[1]}"></i></div>`).join('')
+    return `<h4>${esc(e.name)}（${r.h3 && !e.coarse ? '约 ' : ''}${fmt(Math.round(t.total))} 票${pollOf(r, key) == null ? '' : ` · ${r.h3 ? '所在乡镇' : ''}投票率 ${(pollOf(r, key) * 100).toFixed(1)}%`}）</h4>` + rope(t) + t.rows.filter((v, i) => i < 3 || v === thirdOf(t) && v.share > .03).map(v =>
+        `<div class="v"><span>${dot(v.c)}${esc(v.c.name)}${v.c.sum ? `（${partyOf(v.c)[0]}）` : ''}${v.c.won ? ' <span class="note">当选</span>' : ''}</span><span>${(v.share * 100).toFixed(1)}%</span></div>`).join('')
+      + '<div class="note">绳子越长票越多，皇冠是这里得票最高的；站中间只是位置，不代表立场居中</div>'
       + (e.notes[r.county] ? `<div class="note">⚠ ${esc(e.notes[r.county])}</div>` : '')
       + (r.h3 && e.coarse ? '<div class="note">历届资料只到乡镇，这是所在乡镇的结果</div>' : '')
       + (e.note ? `<div class="note">${esc(e.note)}</div>` : '');
