@@ -199,15 +199,16 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const from = past.reduce((a, b) => a + b) / past.length, move = to - from, flip = from * to < 0;
     return { from, to, move, flip, text: `${lead(to)}${flip ? '，越过中线' : sweep({ from, to }) ? '，一边倒' : ''}`, note: `原本${lead(from)}，这次${Math.abs(move) < .5 ? '几乎没动' : `往${move > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(move))} 点`}`, weight: Math.abs(move) + (flip ? 100 : 0), strong: flip };
   }
-  // 蓝在左、绿在右，和卡片里的绳子一致；差 22 点以上停在边上
+  // 蓝在左、绿在右，和卡片里的绳子一致。离中线几个像素：22 点以内按比例，22–50 点压缩着画，免得大幅移动都挤在边上看不出来
+  const pullX = v => { const a = Math.min(50, Math.abs(v)); return Math.sign(v) * (Math.min(a, 22) * 1.6 + Math.max(0, a - 22) * .26); };
   const pullSay = v => Math.abs(v) < .5 ? '平手' : (v > 0 ? '蓝+' : '绿+') + Math.round(Math.abs(v));
   // 一边倒：原本和这次都是同一边多 18 点以上，两头挤在长条边上看不出移动，改成整条涂满
   const sweep = p => p.from * p.to > 0 && Math.min(Math.abs(p.from), Math.abs(p.to)) >= 18;
-  function pullArt({ from, to, flip }, bare) {
-    const K = '#10151c', X = v => Math.round(60 - Math.max(-22, Math.min(22, v)) * 1.85), a = X(from), b = X(to), d = Math.sign(b - a), L = Math.abs(b - a), h = Math.min(13, L * .6), q = b - d * h;
+  function pullArt({ from, to, flip, full = sweep({ from, to }) }, bare) {
+    const K = '#10151c', X = v => Math.round(60 - pullX(v)), a = X(from), b = X(to), d = Math.sign(b - a), L = Math.abs(b - a), h = Math.min(13, L * .6), q = b - d * h;
     const ink = v => PARTY[v > 0 ? KMT : DPP][1];
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 0 132 84" width="198" height="126">${flip ? '<rect x="1" y="9" width="118" height="46" rx="23" fill="#ffd23f"/>' : ''}
-      ${sweep({ from, to }) ? `<rect x="6" y="14" width="108" height="36" rx="18" fill="${K}"/><rect x="11" y="19" width="98" height="26" rx="13" fill="${ink(to)}" stroke="#fff" stroke-width="5"/>` : `<rect x="8" y="16" width="104" height="32" rx="16" fill="${K}"/><path d="M60 19H24a13 13 0 0 0 0 26H60z" fill="#a9cbf4"/><path d="M60 19H96a13 13 0 0 1 0 26H60z" fill="#9fd9a8"/><path d="M60 12V52" stroke="${K}" stroke-width="3.5"/>
+      ${full ? `<rect x="6" y="14" width="108" height="36" rx="18" fill="${K}"/><rect x="11" y="19" width="98" height="26" rx="13" fill="${ink(to)}" stroke="#fff" stroke-width="5"/>` : `<rect x="8" y="16" width="104" height="32" rx="16" fill="${K}"/><path d="M60 19H24a13 13 0 0 0 0 26H60z" fill="#a9cbf4"/><path d="M60 19H96a13 13 0 0 1 0 26H60z" fill="#9fd9a8"/><path d="M60 12V52" stroke="${K}" stroke-width="3.5"/>
       ${L < 7 ? '' : `<path d="M${a} 27.500H${q}V22L${b} 32L${q} 42V36.500H${a}Z" fill="${ink(to - from)}" stroke="${K}" stroke-width="2.5" stroke-linejoin="round"/>`}<circle cx="${a}" cy="32" r="6.5" fill="#fff" stroke="${K}" stroke-width="3"/>`}
       ${bare ? '' : `<text x="60" y="77" font-size="22" font-weight="800" text-anchor="middle" fill="#fff" stroke="${K}" stroke-width="5" paint-order="stroke" stroke-linejoin="round" font-family="PingFang SC,PingFang TC,Microsoft YaHei,Microsoft JhengHei,Noto Sans CJK SC,Noto Sans SC,sans-serif">${pullSay(to)}</text>`}</svg>`;
   }
@@ -393,6 +394,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   const KIT = ['young', 'old', ...LEVEL.map((_, i) => `coin${i + 1}`), 'blue3', 'blue2', 'battle', 'green2', 'green3', 'flipblue', 'flipgreen'], TOKEN_PX = 27;
   const popOf = (u, d) => (u === 'county' ? counties.get(d.county) : towns.get(d.county + d.text)).pop;
   const minPx = () => state.token === 'pull' ? 31 : TOKEN_PX;
+  const far = near => phone.matches && !near && !state.pin && tokenUnit() === 'town';   // 手机的全岛画面太小，标识先放、下面写区名，县市名让位
   let kitArt, pulls, placed = {};
   function tokenList(near) {   // 挤不下时，箭头让人多的区先显示
     const u = tokenUnit(), focus = state.pin?.county, sig = [u, near, focus, state.pin?.id, state.token, state.election, map.getZoom().toFixed(2)].join();
@@ -400,7 +402,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     const kit = kitOf(u), all = u === 'county' ? countyLabels : townLabels, scale = metersPerPixel(), kept = [];
     const boxed = (d, w) => { const { x, y } = map.project(d.position), [a, b] = u === 'county' || !near ? NUDGE[d.county] || [0, 0] : [0, 0]; return { d, x: x + a, y: y + b, w }; };
     // 已经写在地图上的名称不能被盖住
-    const names = u === 'county' || !near && !focus ? countyLabels.map(d => boxed(d, 26)) : uncrowded(focus ? townLabels.filter(d => d.county === focus) : townLabels, focus ? 40 : 42).map(d => boxed(d, 21));
+    const names = far(near) ? [] : u === 'county' || !near && !focus ? countyLabels.map(d => boxed(d, 26)) : uncrowded(focus ? townLabels.filter(d => d.county === focus) : townLabels, focus ? 40 : 42).map(d => boxed(d, 21));
     const list = all.filter(d => !focus || u === 'county' || d.county === focus).map(d => {
       const id = u === 'county' ? d.county : d.county + d.text, t = kit.get(id)?.[state.token];
       const pop = popOf(u, d);
@@ -410,23 +412,25 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
       const at = map.project(t.d.position), x = at.x + t.nudge[0], y = at.y + t.nudge[1], px = Math.max(minPx(), t.meters / scale), w = px * (state.token === 'pull' ? 1.45 : 1);
       t.lift = u === 'town' && !near && !focus ? px / 2 : -9;   // 看全岛时罩在区中心，放大后站在区名上面
       const q = { t, x, y: y + t.lift - px / 2, px, w };
-      if (kept.every(k => Math.abs(k.x - q.x) > (k.w + w) * .46 || Math.abs(k.y - q.y) > (k.px + px) * .48)
+      if (kept.every(k => Math.abs(k.x - q.x) > (k.w + w) * .46 || Math.abs(k.y - q.y) > (k.px + px) * .48 + (far(near) ? 11 : 0))
         && names.every(n => n.d === t.d || t.id === state.pin?.id || Math.abs(n.x - q.x) > n.w + w * .42 || Math.abs(n.y - q.y) > 7 + px * .45)) kept.push(q);
     }
     placed = { sig, list: kept.map(k => k.t).sort((a, b) => b.d.position[1] - a.d.position[1]) };
     return placed.list;
   }
-  // 箭头只画一张图，所有场次共用，换场次不重画（长宽都不超过 4096，旧手机才放得进显卡）：两头的位置每 2 点一格（不落在中线上，免得看不出偏哪边），数字和「原」字另外贴上去
-  const PULL_AT = Array.from({ length: 22 }, (_, i) => i - 10.5).map(v => v * 2), pullAt = v => PULL_AT.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) || Math.abs(b - v) === Math.abs(a - v) && b * v > 0 ? b : a);
+  // 箭头只画一张图，所有场次共用，换场次不重画（长宽都不超过 4096，旧手机才放得进显卡）：两头的位置每 4 像素一格（不落在中线上，免得看不出偏哪边），数字和「原」字另外贴上去
+  const PULL_AT = Array.from({ length: 22 }, (_, i) => (i - 10.5) * 4).map(x => { const a = Math.abs(x); return Math.sign(x) * (a <= 35.2 ? a / 1.6 : 22 + (a - 35.2) / .26); });
+  const pullAt = v => PULL_AT.reduce((a, b) => (b > 0) === (v > 0) && ((a > 0) !== (v > 0) || Math.abs(pullX(b) - pullX(v)) < Math.abs(pullX(a) - pullX(v))) ? b : a);
+  const pullCell = t => sweep(t) ? (t.to > 0 ? 'blue' : 'green') : pullAt(t.from) + '|' + pullAt(t.to);
   async function drawPulls(sheet) {
-    const k = 5 / 6, W = 165, H = 105, w = 82.5, cols = 20, img = new Image(), pairs = PULL_AT.flatMap(a => PULL_AT.map(b => [a, b]));
+    const k = 5 / 6, W = 165, H = 105, w = 82.5, cols = 20, img = new Image(), pairs = [...PULL_AT.flatMap(a => PULL_AT.map(b => [a, b])), [50, 50, 'blue'], [-50, -50, 'green']];
     const says = ['平手', ...Array.from({ length: 100 }, (_, i) => [`蓝+${i + 1}`, `绿+${i + 1}`]).flat()], top = H * Math.ceil(pairs.length / cols);
     const c = Object.assign(document.createElement('canvas'), { width: W * cols, height: top + H * Math.ceil(says.length / (cols * 2)) }), g = c.getContext('2d');
     // 全部拼成一张再解码，比逐张快得多
-    img.src = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * cols}" height="${top}">${pairs.map(([from, to], i) => {
+    img.src = svgUrl(`<svg xmlns="http://www.w3.org/2000/svg" width="${W * cols}" height="${top}">${pairs.map(([from, to, full], i) => {
       const x = i % cols * W, y = Math.floor(i / cols) * H;
-      sheet.map[from + '|' + to] = { x, y, width: W, height: H, anchorY: 102, mask: false };
-      return pullArt({ from, to, flip: from * to < 0 }, true).replace(/width="198" height="126"/, `x="${x}" y="${y}" width="${W}" height="${H}"`);
+      sheet.map[full || from + '|' + to] = { x, y, width: W, height: H, anchorY: 102, mask: false };
+      return pullArt({ from, to, flip: from * to < 0, full: !!full }, true).replace(/width="198" height="126"/, `x="${x}" y="${y}" width="${W}" height="${H}"`);
     }).join('')}</svg>`);
     await img.decode();
     g.drawImage(img, 0, 0);
@@ -442,10 +446,12 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     sheet.image = c;
     render();
   }
+  // 手机全岛画面：标识下面写是哪个区，否则看不出来
+  const tokenNames = near => far(near) && text('token-name', tokenList(near).map(t => ({ ...t, position: t.d.position, text: t.town })), 11, { getPixelOffset: t => [t.nudge[0], t.nudge[1] + t.lift + 7] });
   function pullLayer(near) {
     if (!pulls) drawPulls(pulls = { map: {} }).catch(e => console.warn('箭头没有画出来：' + e.message));
     return pulls.image && new deck.IconLayer({
-      id: 'tokens-pull', data: tokenList(near).flatMap(t => [pullAt(t.from) + '|' + pullAt(t.to), pullSay(t.to)].map(cell => ({ ...t, cell }))),
+      id: 'tokens-pull', data: tokenList(near).flatMap(t => [pullCell(t), pullSay(t.to)].map(cell => ({ ...t, cell }))),
       getPosition: t => t.d.position, getIcon: t => t.cell, sizeUnits: 'meters', getSize: t => t.meters, sizeMinPixels: minPx(),
       getPixelOffset: t => [t.nudge[0], t.nudge[1] + t.lift], iconAtlas: pulls.image, iconMapping: pulls.map, pickable: true
     });
@@ -486,7 +492,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   };
   // 箭头怎么读：拿一个越过中线的例子，把各部分直接标在图上
   function pullKey(base) {
-    const X = v => 16 + (66 - Math.max(-22, Math.min(22, v)) * 1.85) * 1.5, from = -12, to = 8;
+    const X = v => 16 + (66 - pullX(v)) * 1.5, from = -12, to = 8;
     const t = (x, y, s, a = 'middle', c = '#a3adba') => `<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="12">${s}</text>`;
     return `<svg class="pullkey" viewBox="0 0 230 120" role="img" aria-label="箭头：白圈是原本，箭头尖是这次，越过中线发黄光">
       ${pullArt({ from, to, flip: true }, true).replace(/width="198" height="126"/, 'x="16" y="14" width="198" height="126"')}
@@ -537,7 +543,7 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     // 一张图只叠一种符号：地图标志、区标识、历史事件三选一（由 stack 保证）
     const overlayOf = () => {
       if (marksOn()) return { id: 'marks', under: [landmarkArt.image && badgesFit() && badgeLayer()] };   // 压在边界线下面，看起来是格子的一部分
-      if (tokensOn()) return { id: 'kit', over: [tokenLayer(near)] };
+      if (tokensOn()) return { id: 'kit', over: [tokenLayer(near), tokenNames(near)] };
       if (!eventsOn()) return null;
       const box = state.event && state.event.places.flatMap(p => outline({ id: p.cell, h3: p.cell }));   // 选中的事件：把它的各个格子框出来
       return {
@@ -592,11 +598,19 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
     });
   }
 
+  // 手机全岛画面上还放得下的县市名：不压到标识，也不互相压到
+  function spareNames(near) {
+    const kept = !tokensOn() ? [] : tokenList(near).map(t => { const { x, y } = map.project(t.d.position), px = Math.max(minPx(), t.meters / metersPerPixel()); return { x, y: y + t.lift - px / 2 + 7, w: Math.max(18, state.token === 'pull' ? px * .72 : px / 2), h: px / 2 + 7 }; });
+    return countyLabels.filter(d => {
+      const { x, y } = map.project(d.position), [a, b] = NUDGE[d.county] || [0, 0], q = { x: x + a, y: y + b, w: 21, h: 8 };
+      return kept.every(k => Math.abs(k.x - q.x) > k.w + q.w || Math.abs(k.y - q.y) > k.h + q.h) && kept.push(q);
+    });
+  }
   function nameLayers(near, byTown) {
     const focus = state.pin?.county;
     const nudge = { getPixelOffset: d => NUDGE[d.county] || [0, 0] };
     if (!focus) {
-      return [near && unit() !== 'county' && !state.tour ? text('town-label', uncrowded(townLabels, 42), 13) : text('county-label', countyLabels, 15, nudge)];
+      return [near && unit() !== 'county' && !state.tour ? text('town-label', uncrowded(townLabels, 42), 13) : text('county-label', far(near) ? spareNames(near) : countyLabels, phone.matches ? 13 : 15, nudge)];
     }
     const [[w], [e, n]] = boundsOf(outline(counties.get(focus)).flat());
     const mine = townLabels.filter(d => d.county === focus).sort((a, b) => (b.text === state.pin.town) - (a.text === state.pin.town));
@@ -1208,5 +1222,5 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   drawEvents();
   update();
   if (phone.matches) goHome(0);   // 抽屉填满内容后地图变矮，重新取景
-  window.__civ = { map, hexes, state };
+  window.__civ = { map, overlay, hexes, state };
 }

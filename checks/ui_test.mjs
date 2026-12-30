@@ -185,6 +185,8 @@ const checks = {
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '手机画面横向溢出');
     const [top, map, dock] = await p.evaluate(() => ['top', 'map', 'dock'].map(id => document.getElementById(id).getBoundingClientRect().toJSON()));
     ok(map.top >= top.bottom - 1 && map.bottom <= dock.top + 1, '手机上地图被面板盖住');
+    const arrows = await p.evaluate(() => window.__civ.overlay._deck.layerManager.getLayers().find(l => l.id === 'tokens-pull')?.props.data.length || 0);
+    ok(arrows >= 8, '手机的全岛画面应看得到箭头，只有 ' + arrows / 2);   // 每个箭头两笔：图和数字
     await shot(p, 'phone');
     await p.click('#dock [data-tab=events]');
     await p.waitForTimeout(600);
