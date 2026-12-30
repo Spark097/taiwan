@@ -2,7 +2,9 @@
 
 基于 `main` @ `1c7b5e2`。行号指 `web/index.html`。
 
-> 阶段 2 之后的变动：拿掉了 `towers`（人口高楼）、`fog-*`（迷雾）和「原」角标；地图标志改为「地图上叠什么」里的独立选项（`marksOn()`），和区标识、事件三选一；窄屏改成上栏 + 下方抽屉（`place()`、`drawTabs()`）。下文行号仍指阶段 1 的版本。
+> 阶段 2 之后的变动：拿掉了 `towers`（人口高楼）、`fog-*`（迷雾）和「原」角标；地图标志改为「地图上叠什么」里的独立选项（`marksOn()`），和区标识、事件三选一；窄屏改成上栏 + 下方抽屉（`place()`、`drawTabs()`）。
+>
+> 阶段 3 之后：事件圆点（ScatterplotLayer）换成格子上的符号（IconLayer `events` + 件数 `event-count`）；每个地点载入时算出 `p.cell`、`p.spot`（格心），`eventCells()` 按格子分组，`eventsIn(r)` 给卡片做回溯。下文行号仍指阶段 1 的版本。
 
 ## 0. 总览
 

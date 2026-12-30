@@ -94,6 +94,7 @@
   #events .eras button { all:unset; cursor:pointer; font-size:12px; padding:2px 8px; border:1px solid var(--line); border-radius:10px; color:var(--dim); }
   #events .eras button[aria-pressed=true] { background:#ffc53d; border-color:#ffc53d; color:#111; }
   #pin .pick { list-style:none; margin:8px -14px 0; padding:0; }
+  img.glyph { width:15px; height:15px; vertical-align:-3px; margin-right:5px; } #events .eras img.glyph { width:13px; height:13px; margin-right:4px; } #pin details.past { margin:2px 0 6px; }
   #events ol { list-style:none; margin:0; padding:0; overflow:auto; border-top:1px solid var(--line); }
   #left li button { all:unset; cursor:pointer; display:grid; grid-template-columns:42px 1fr; width:100%; box-sizing:border-box; padding:5px 14px; }
   #left li button:hover, #left li button[aria-current=true] { background:#2a3340; }
@@ -585,19 +586,61 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
   const shownEvents = () => state.thread ? history.events.filter(inThread) : state.era === 'none' ? []
     : history.events.filter(e => (state.era === 'all' || e.era === state.era) && (!state.type || e.type === state.type));
   const typeColor = Object.fromEntries(history.types.map(t => [t.id, t.color]));
-  const pins = () => shownEvents().flatMap(e => e.places.map(p => ({ e, position: [p.lng, p.lat], place: p.name, town: p.town, text: e.title })));
-
-  // 图钉常常叠在一起（台北市中心尤其多），取 12 像素内的所有事件
-  function stacked(point) {
-    const a = map.project(point.position);
-    const near = pins().filter(d => { const b = map.project(d.position); return Math.hypot(a.x - b.x, a.y - b.y) <= 12; });
-    return [...new Set(near.map(d => d.e))];
+  // ---------- 事件落在格子上：每个地点归到所在的格子，一格一个符号 ----------
+  const TYPES = history.types.map(t => t.id), typeName = Object.fromEntries(history.types.map(t => [t.id, t.name]));
+  const centerOf = c => { const [lat, lng] = h3.cellToLatLng(c); return [lng, lat]; };
+  // 坐标落在海上（不在任何格子里）的地点，挪到同乡镇最近的一格
+  function cellOfPlace(p) {
+    const c = h3.latLngToCell(p.lat, p.lng, 7);
+    if (hexById.has(c)) return c;
+    for (let k = 1; k <= 6; k++) {
+      const near = h3.gridDisk(c, k).filter(n => hexById.has(n)), same = near.filter(n => { const h = hexById.get(n); return h.county + h.town === p.town; });
+      if (near.length) return (same.length ? same : near).sort((a, b) => h3.gridDistance(c, a) - h3.gridDistance(c, b))[0];
+    }
+    return c;
   }
-  function pickEvent(point) {
-    const list = stacked(point);
-    if (list.length === 1) return openEvent(list[0], false);
+  for (const e of history.events) for (const p of e.places) { p.cell = cellOfPlace(p); p.spot = centerOf(p.cell); }
+  // 一地（格、乡镇、县市）里发生过的事，新的在前
+  const inRecord = r => r.h3 ? h => h?.h3 === r.h3 : r.town ? h => h?.county === r.county && h.town === r.town : h => h?.county === r.county;
+  const pastOf = new Map();
+  const eventsIn = r => pastOf.get(r.id) || pastOf.set(r.id, (f => history.events.filter(e => e.places.some(p => f(hexById.get(p.cell)))))(inRecord(r))
+    .sort((a, b) => a.at < b.at ? 1 : -1)).get(r.id);
+  function eventCells() {
+    const focus = state.pin?.county, cells = new Map();
+    for (const e of shownEvents()) for (const p of e.places) {
+      if (focus && hexById.get(p.cell)?.county !== focus) continue;
+      if (!cells.has(p.cell)) cells.set(p.cell, { cell: p.cell, position: p.spot, events: [] });
+      const g = cells.get(p.cell);
+      if (!g.events.includes(e)) g.events.push(e);
+    }
+    return [...cells.values()].map(g => {
+      const types = TYPES.filter(t => g.events.some(e => e.type === t));
+      g.events.sort((a, b) => a.at < b.at ? -1 : 1);
+      return { ...g, n: g.events.length, art: types.length === 1 ? types[0] : 'mix-' + types.join('-') };
+    }).sort((a, b) => a.n - b.n);   // 事件多的格子画在上面
+  }
+  // 符号：底色是类型颜色，单一类型时画上图案（抗争＝旗、镇压＝铁窗、制度＝投票箱），几类混在一格就切成几块
+  function eventArt(name) {
+    const K = '#10151c', types = name.startsWith('mix-') ? name.slice(4).split('-') : [name], r = 50;
+    const wedge = (t, i, n) => { const a = -Math.PI / 2 + i / n * 2 * Math.PI, b = a + 2 * Math.PI / n, P = v => `${(64 + r * Math.cos(v)).toFixed(1)} ${(64 + r * Math.sin(v)).toFixed(1)}`;
+      return `<path d="M64 64L${P(a)}A${r} ${r} 0 0 1 ${P(b)}Z" fill="${typeColor[t]}"/>`; };
+    const GLYPH = {
+      protest: `<path d="M48 96V30" stroke="${K}" stroke-width="7" stroke-linecap="round"/><path d="M52 32h34l-9 14 9 14H52z" fill="${K}"/>`,
+      repress: `<rect x="38" y="36" width="52" height="56" rx="6" fill="none" stroke="${K}" stroke-width="7"/><path d="M52 38v52M64 38v52M76 38v52" stroke="${K}" stroke-width="6"/>`,
+      system: `<path d="M50 28h28v38H50z" fill="#fff" stroke="${K}" stroke-width="5"/><path d="M56 39h16M56 49h12" stroke="${K}" stroke-width="4"/><path d="M32 62h64v32H32z" fill="${K}"/>`
+    };
+    return 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">${types.length === 1 ? `<circle cx="64" cy="64" r="${r}" fill="${typeColor[types[0]]}"/>${GLYPH[types[0]]}` : types.map((t, i) => wedge(t, i, types.length)).join('')}<circle cx="64" cy="64" r="${r}" fill="none" stroke="${K}" stroke-width="8"/></svg>`);
+  }
+  const EVENT_ART = [...TYPES, ...[[0, 1], [0, 2], [1, 2], [0, 1, 2]].map(k => 'mix-' + k.map(i => TYPES[i]).join('-'))];
+  let eventAtlas;   // 用到才画
+  const EVENT_PX = 20, eventPx = () => Math.max(EVENT_PX, .8 * HEX_M / metersPerPixel());
+  const typeIcon = t => `<img class="glyph" src="${eventArt(t)}" alt="${esc(typeName[t])}">`;
+  // 点一个有事件的格子：只有一件就直接打开，多件就列出来
+  function pickCell(g) {
+    if (g.n === 1) return openEvent(g.events[0], false);
     state.pin = state.event = null;
-    card(`<h3>这里有 ${list.length} 件事</h3><ul class="pick">${list.map(e => `<li><button data-event="${e.id}"><span>${e.year}</span>${esc(e.title)}</button></li>`).join('')}</ul>`);
+    const h = hexById.get(g.cell);
+    card(`<h3>这一格有 ${g.n} 件事</h3><div class="note">${esc(h ? `${h.county} ${h.town}` : '')}</div><ul class="pick">${g.events.map(e => `<li><button data-event="${e.id}"><span>${e.year}</span><span class="t">${typeIcon(e.type)}${esc(e.title)}</span></button></li>`).join('')}</ul>`);
     bindEvents($('pin'), false);
     $('events').classList.add('closed');
     drawEvents();
@@ -807,16 +850,17 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const near = map.getZoom() >= TOWN_ZOOM, byHex = unit() === 'hex', byTown = unit() === 'town';
     const { tour, pin } = state, focus = pin?.county;
     const stop = tour ? new Map(tour.list.map((e, i) => [e, i])) : null;
-    const points = !eventsOn() ? [] : pins().filter(d => !focus || d.town.startsWith(focus))
-      .sort((a, b) => (a.e === state.event) - (b.e === state.event));   // 选中的画在最上面
+    const cells = eventsOn() ? eventCells() : [], px = eventPx();
+    if (cells.length && !eventAtlas) eventAtlas = atlas(EVENT_ART, 128, 7, eventArt);
+    const lit = g => !tour || g.events.some(e => stop.get(e) <= tour.i);   // 坐火车时，还没到的站先暗着
     const version = [state.layer, state.unit, state.election, state.trend, state.base, state.ref, state.residual, unit(), focus, !!tour].join();
     const hovered = !tour && !byHex && state.hover;
     overlay.setProps({
       onHover: hover,
       onClick: ({ object, layer }) => {
-        if (tour) return object && layer.id === 'events' && stop.has(object.e) && jump(stop.get(object.e));
+        if (tour) return object && layer.id === 'events' && jump(Math.min(...object.events.map(e => stop.get(e))));
         if (!object) return select(null);
-        layer.id === 'events' ? pickEvent(object) : layer.id === 'badges' ? openLandmark(object) : select(recordOf(object));
+        layer.id === 'events' ? pickCell(object) : layer.id === 'badges' ? openLandmark(object) : select(recordOf(object));
       },
       getCursor: ({ isHovering }) => isHovering ? 'pointer' : 'grab',
       layers: drawn = [
@@ -839,17 +883,21 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         ...(tour ? railLayers() : state.thread ? threadLayers() : []),
         ...nameLayers(near, byTown),
         tokensOn() && tokenLayer(near),
-        new deck.ScatterplotLayer({
-          id: 'events', data: points, getPosition: d => d.position, radiusUnits: 'pixels', stroked: true, lineWidthUnits: 'pixels',
-          getRadius: d => d.e === state.event ? 9 : 6, getLineColor: [0, 0, 0], getLineWidth: 2, pickable: true,
-          getFillColor: d => d.e === state.event ? [255, 255, 255] : tour && !(stop.get(d.e) < tour.i) ? [125, 136, 152] : rgb(typeColor[d.e.type]),
-          updateTriggers: { getRadius: state.event?.id, getFillColor: [state.event?.id, tour?.i] }
+        // 选中的事件：把它的各个格子框出来
+        state.event && lines('event-cells-back', state.event.places.flatMap(p => outline({ id: p.cell, h3: p.cell })), [0, 0, 0], 7),
+        state.event && lines('event-cells', state.event.places.flatMap(p => outline({ id: p.cell, h3: p.cell })), [255, 255, 255], 3.5),
+        eventAtlas?.image && new deck.IconLayer({
+          id: 'events', data: cells, getPosition: g => g.position, getIcon: g => g.art, sizeUnits: 'meters', getSize: .8 * HEX_M, sizeMinPixels: EVENT_PX,
+          getColor: g => [255, 255, 255, lit(g) ? 255 : 80], iconAtlas: eventAtlas.image, iconMapping: eventAtlas.map, pickable: true,
+          updateTriggers: { getColor: tour?.i }
         }),
+        eventAtlas?.image && text('event-count', cells.filter(g => g.n > 1 && lit(g)), 11, { getText: g => String(g.n), getColor: [16, 21, 28], outlineWidth: 0,
+          background: true, getBackgroundColor: [255, 255, 255], backgroundPadding: [3, 1], getPixelOffset: [px * .4, -px * .4] }),
         ...(tour ? [trainLayer()] : []),
         (state.event || (near && !focus)) && text('event-label', state.event
-            ? uncrowded(points.filter(d => d.e === state.event), 80).map(d => ({ ...d, text: d.place.replace(/（.*/, '') }))   // 选中后标各个地点
-            : uncrowded(points, 90), 13,
-          { getColor: [255, 214, 110], getPixelOffset: [0, tour ? 20 : -17] })]
+            ? uncrowded(state.event.places.map(p => ({ position: p.spot, text: p.name.replace(/（.*/, '') })), 80)   // 选中后标各个地点
+            : uncrowded(cells.filter(g => g.n === 1).map(g => ({ position: g.position, text: g.events[0].title })), 90), 13,
+          { getColor: [255, 214, 110], getPixelOffset: [0, tour ? px / 2 + 12 : -px / 2 - 9] })]
     });
   }
 
@@ -946,7 +994,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
 
   // ---------- 时间列车：按年份把事件连成一条铁路 ----------
   const STAY = 7000, RIDE = 2600;   // 每站停留、行驶的毫秒数
-  const station = e => [e.places[0].lng, e.places[0].lat];
+  const station = e => e.places[0].spot;
   const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   // 稍微弯一点，来回的两段才不会叠成一条
   function track(a, b) {
@@ -1090,8 +1138,9 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     if (layer.id === 'badges') {
       tip.innerHTML = `<h3>${esc(object.name)}</h3><div class="note">${esc(object.note)}</div>`;
     } else if (layer.id === 'events') {
-      tip.innerHTML = `<h3>${esc(object.e.title)}</h3><div>${esc(object.e.date)} · ${esc(object.place)}</div>`
-        + (n => n > 1 ? `<div class="city">重叠 ${n} 件，点击查看</div>` : '')(stacked(object).length);
+      const [e] = object.events, place = e.places.find(p => p.cell === object.cell);
+      tip.innerHTML = object.n === 1 ? `<h3>${esc(e.title)}</h3><div>${esc(e.date)} · ${esc(place.name)}</div>`
+        : `<h3>这一格有 ${object.n} 件事</h3>${object.events.slice(0, 6).map(v => `<div>${v.year} ${esc(v.title)}</div>`).join('')}<div class="city">${object.n > 6 ? `还有 ${object.n - 6} 件，` : ''}点击查看</div>`;
     } else {
       const r = recordOf(object), rows = [];
       if (state.layer === 'election' && state.trend) {
@@ -1103,6 +1152,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
         (t ? t.rows.slice(0, 3) : []).forEach(v => rows.push([dot(v.c) + esc(v.c.name), (v.share * 100).toFixed(1) + '%']));
       }
       if (tokensOn()) { const a = areaOf(r); rows.push(['人口', fmt(a.pop)]); const t = kitOf(a.town ? 'town' : 'county').get(a.id)[state.token]; if (t) rows.push([TOKEN[state.token], t.text]); else if (state.token === 'age' && agesFor(state.election)) rows.push(['年龄', '和平常的区差不多']); }
+      if (!tokensOn() && eventsIn(r).length) rows.push(['历史事件', `${eventsIn(r).length} 件，点开看`]);
       const pc = v => v == null ? '无资料' : (v * 100).toFixed(1) + '%', pts = d => `${d < 0 ? '−' : '+'}${Math.abs(d * 100).toFixed(1)} 点`;
       if (state.layer === 'ref') {
         const c = state.residual && residual(r, state.ref);
@@ -1356,6 +1406,13 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     box.querySelectorAll('[data-token]').forEach(b => b.onclick = () => showToken(b.dataset.token));
     box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { const r = towns.get(b.dataset.go) || counties.get(b.dataset.go); select(r); map.fitBounds(boundsOf(outline(counties.get(r.county)).flat()), roomy({ maxZoom: 10.5 })); });
   };
+  // 点一地时回溯：这里发生过的事，新的在前；多的收起来
+  function pastBlock(r) {
+    const list = eventsIn(r), item = e => `<li><button data-event="${e.id}"><span>${e.year}</span><span class="t">${typeIcon(e.type)}${esc(e.title)}</span></button></li>`;
+    if (!list.length) return '';
+    return `<h4>这里发生过的事（${list.length}）</h4><ul class="pick">${list.slice(0, 4).map(item).join('')}</ul>`
+      + (list.length > 4 ? `<details class="past"><summary>更早的 ${list.length - 4} 件</summary><ul class="pick">${list.slice(4).map(item).join('')}</ul></details>` : '');
+  }
   function select(r) {
     state.pin = r;
     state.event = null;
@@ -1363,7 +1420,9 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     card(r && `<h3>${esc(nameOf(r))}${r.h3 ? ' <span class="note">单格</span>' : ''}</h3>`
       + (r.city ? `<div class="city">★ 城市：${esc(r.city)}</div>` : '')
       + `<div class="note">${fmt(r.pop)} 人 · ${fmt(r.area, ' km²', 1)}${r.terrain ? ` · ${TERRAIN[r.terrain][0]} · 海拔 ${fmt(r.elev, ' m')} · 坡度 ${fmt(r.slope, '°', 1)}` : ''}</div>`
+      + pastBlock(r)
       + (state.layer === 'ref' ? refBlock(r) + pollBlock(r) + votes(r) : kitBlock(r) + ageBlock(r) + votes(r) + pollBlock(r) + economy(r)));
+    if (r) bindEvents($('pin'), true);
     if (r) $('pin').querySelector('.turn').ontoggle = e => { turnOpen = e.target.open; };
     bindTokens($('pin'));
     bindChart($('pin'));
@@ -1453,9 +1512,9 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     box.innerHTML = `<button aria-expanded="${!box.classList.contains('closed')}"><span>历史事件（${list.length}）</span><span>${box.classList.contains('closed') ? '▸' : '▾'}</span></button>
       ${state.tour ? '' : `<button class="ride">🚂 ${state.thread ? '坐火车看这条支线' : '坐火车看时间线'}</button>`}
       <div class="body"><div class="eras">${eras.map(e => `<button data-era="${e.id}" aria-pressed="${!state.thread && e.id === state.era}">${esc(e.name)}</button>`).join('')}</div>
-      <div class="eras">${history.types.map(t => `<button data-type="${t.id}" aria-pressed="${!state.thread && t.id === state.type}"><i style="background:${t.color}"></i>${esc(t.name)}</button>`).join('')}</div>
+      <div class="eras">${history.types.map(t => `<button data-type="${t.id}" aria-pressed="${!state.thread && t.id === state.type}">${typeIcon(t.id)}${esc(t.name)}</button>`).join('')}</div>
       <div class="eras">${[{ id: 'all', name: '三股热潮' }, ...history.threads].map(t => `<button data-thread="${t.id}" aria-pressed="${t.id === state.thread}">${t.party ? `<i style="background:${PARTY[t.party][1]}"></i>` : ''}${esc(t.name)}</button>`).join('')}</div>
-      <ol>${list.map(e => `<li><button data-event="${e.id}" aria-current="${e === state.event}"><span>${e.year}</span><span class="t"><i style="background:${typeColor[e.type]}"></i>${esc(e.title)}</span></button></li>`).join('')}</ol></div>`;
+      <ol>${list.map(e => `<li><button data-event="${e.id}" aria-current="${e === state.event}"><span>${e.year}</span><span class="t">${typeIcon(e.type)}${esc(e.title)}</span></button></li>`).join('')}</ol></div>`;
     box.firstChild.onclick = () => toggleEvents(box.classList.contains('closed'));
     box.querySelectorAll('[data-era]').forEach(b => b.onclick = () => { leaveThread(); state.era = b.dataset.era; drawEvents(); render(); });
     box.querySelectorAll('[data-type]').forEach(b => b.onclick = () => {
