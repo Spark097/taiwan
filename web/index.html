@@ -125,6 +125,7 @@
   #pin .meter i { display:block; height:100%; }
   #pin .v { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
   #pin .note { color:var(--dim); font-size:12px; }
+  .native { display:flex; align-items:center; gap:5px; font-size:12px; margin:5px 0; } .native i { flex:none; width:24px; height:24px; background:url(art/kit/native.svg) -41.9px -.2px / 66.6px 66.6px no-repeat; }
   #pin .rope { display:block; width:100%; max-width:340px; margin:0 auto 2px; }
   #pin a { color:#84b9f3; }
   #credit { right:12px; bottom:12px; max-width:430px; padding:5px 10px; font-size:11px; color:var(--dim); }
@@ -630,7 +631,13 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
   }
 
   // 区标识：站在区名上面，大小跟格子走；挤不下的先不画，放大后再出现
-  const KIT = [...GEN.map(g => g[0]), ...LEVEL.map((_, i) => `coin${i + 1}`), 'blue3', 'blue2', 'battle', 'green2', 'green3', 'flipblue', 'flipgreen'], TOKEN_PX = 27;
+  // 30 个山地原住民乡（区），行政院核定；另有 25 个平地原住民乡镇市没有列入
+  const NATIVE = new Set(Object.entries({
+    新北市: '烏來區', 桃園市: '復興區', 新竹縣: '尖石鄉 五峰鄉', 苗栗縣: '泰安鄉',
+    台中市: '和平區', 南投縣: '信義鄉 仁愛鄉', 嘉義縣: '阿里山鄉', 高雄市: '桃源區 那瑪夏區 茂林區',
+    屏東縣: '三地門鄉 霧台鄉 瑪家鄉 泰武鄉 來義鄉 春日鄉 獅子鄉 牡丹鄉', 台東縣: '達仁鄉 金峰鄉 延平鄉 海端鄉 蘭嶼鄉', 花蓮縣: '卓溪鄉 萬榮鄉 秀林鄉', 宜蘭縣: '大同鄉 南澳鄉'
+  }).flatMap(([c, list]) => list.split(' ').map(t => c + t)));
+  const KIT = [...GEN.map(g => g[0]), ...LEVEL.map((_, i) => `coin${i + 1}`), 'blue3', 'blue2', 'battle', 'green2', 'green3', 'flipblue', 'flipgreen', 'native'], TOKEN_PX = 27;
   let kitArt, placed = {};
   function tokenList(near) {
     const u = tokenUnit(), focus = state.pin?.county, sig = [u, near, focus, state.pin?.id, state.token, state.election, map.getZoom().toFixed(2)].join();
@@ -656,8 +663,10 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
       kitArt = atlas(KIT.map(k => 'kit/' + k), 256, 5);   // 用到才下载
       for (const m of Object.values(kitArt.map)) m.anchorY = 246;   // 脚底对准区名上缘
     }
+    // 角标画在同样大小的透明图上，和徽章用同一个位置，不会错开；跟着徽章一起画，南边的才压得住北边的
+    const list = tokenList(near).flatMap(t => NATIVE.has(t.id) ? [t, { ...t, art: 'native' }] : [t]);
     return kitArt.image && new deck.IconLayer({
-      id: 'tokens', data: tokenList(near), getPosition: t => t.d.position, getIcon: t => 'kit/' + t.art, sizeUnits: 'meters', getSize: t => t.meters, sizeMinPixels: TOKEN_PX,
+      id: 'tokens', data: list, getPosition: t => t.d.position, getIcon: t => 'kit/' + t.art, sizeUnits: 'meters', getSize: t => t.meters, sizeMinPixels: TOKEN_PX,
       getPixelOffset: t => [t.nudge[0], t.nudge[1] - 8], iconAtlas: kitArt.image, iconMapping: kitArt.map, pickable: true
     });
   }
@@ -666,7 +675,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const a = areaOf(r), u = a.town ? 'town' : 'county', k = kitOf(u).get(a.id), at = agesFor(state.election), pc = x => (x * 100).toFixed(1) + '%', n = camps(a);
     const line = (kind, art, text, note) => `<button data-token="${kind}" aria-pressed="${state.token === kind}" title="在地图上看${TOKEN[kind]}">${art ? `<img src="${artUrl('kit/' + art)}" alt="">` : '<i></i>'}<span><b>${TOKEN[kind]}：${text}</b><em>${note}</em></span></button>`;
     const fort = k.fort ? line('fort', k.fort.art, k.fort.text, `这场之前的蓝绿对比：蓝领先 ${n.blue} 场，绿领先 ${n.green} 场`) : '';
-    return `<div class="kit">${fort}${at ? line('age', k.age?.art, k.age?.text || '和多数地方差不多', GEN.map(g => `${g[1]} ${pc(genShare(a.ages[at], g))}`).join('、') + `<br>全台 ${GEN.map(g => pc(genShare(allAges[at], g))).join('、')}`) : ''}
+    return `${NATIVE.has(a.id) ? `<div class="native"><i></i>山地原住民乡<span class="note">全台 30 个之一</span></div>` : ''}<div class="kit">${fort}${at ? line('age', k.age?.art, k.age?.text || '和多数地方差不多', GEN.map(g => `${g[1]} ${pc(genShare(a.ages[at], g))}`).join('、') + `<br>全台 ${GEN.map(g => pc(genShare(allAges[at], g))).join('、')}`) : ''}
       ${a.income == null ? '' : line('coin', k.coin.art, k.coin.text, `${fmt(a.income)} 千元${a.rank ? `，全台第 ${a.rank} / ${u === 'town' ? towns.size : counties.size}` : ''}`)}</div>`;
   }
   const KEY = {
@@ -681,7 +690,7 @@ function start({ meta, hexes }, recent, districts, history, { kinds, landmarks }
     const note = { age: at ? `哪个年龄层的比例比其他${what}突出；是「比别处多」，不是占多数。都不突出就不标` : '官方年龄资料从 2018 年起，这一场没有',
       coin: `每户申报所得的全台排名，每级两成的${what}（2021 年）`, fort: past.length < 3 ? '这一场之前的场次太少，看不出票仓' : `这场之前的 ${past.length} 场里，国民党和民进党谁票多：一方赢 85% 以上是铁票，不到 65% 是拉锯` }[state.token];
     return `<div class="tokens"><div class="note keep">地图上放什么</div>${seg('token', [...Object.entries(TOKEN), ['', '事件']], state.token || '')}`
-      + (state.token ? `${empty ? '' : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}</div>`}<div class="note ${empty ? 'keep' : ''}">${note}${near() || empty ? '' : `。现在只标最突出的，放大看其他${what}`}</div>` : '<div class="note">显示历史事件和地图标志</div>') + '</div>';
+      + (state.token ? `${empty ? '' : `${state.token === 'fort' ? names('flipgreen', '蓝区翻绿') + names('flipblue', '绿区翻蓝') : ''}<div class="key">${KEY[state.token].map(([a, t]) => `<span><img src="${artUrl('kit/' + a)}" alt="">${t}</span>`).join('')}</div>`}${empty || u === 'county' ? '' : `<div class="native"><i></i>山地原住民乡</div>${state.token === 'age' ? '<div class="note keep">这类乡青年比例高，又大多投国民党，别只看年龄</div>' : ''}`}<div class="note ${empty ? 'keep' : ''}">${note}${near() || empty ? '' : `。现在只标最突出的，放大看其他${what}`}</div>` : '<div class="note">显示历史事件和地图标志</div>') + '</div>';
   }
   const near = () => map.getZoom() >= TOWN_ZOOM || unit() === 'county';
 
