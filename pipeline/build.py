@@ -1,4 +1,4 @@
-"""从 raw/ 一键重建 web/data/hexes.json：python -I pipeline/build.py"""
+"""从 raw/ 一键重建 web/packs/taiwan/data/hexes.json：python -I pipeline/build.py"""
 import importlib
 import sys
 import time

@@ -1,4 +1,4 @@
-"""输出 web/data/land.json：台湾周边的陆地轮廓（Natural Earth 1:10m），作为网页自带的底图。
+"""输出 web/packs/taiwan/data/land.json：台湾周边的陆地轮廓（Natural Earth 1:10m），作为网页自带的底图。
 
 台湾、澎湖等由格子本身表示，所以从轮廓里去掉，避免和格子边缘对不齐。
 """

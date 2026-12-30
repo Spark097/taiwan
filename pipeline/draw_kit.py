@@ -1,6 +1,6 @@
 # 画选举图上的区标识（年龄、所得、票仓），圆徽章加字带。用法：python -I pipeline/draw_kit.py [输出目录]
 import os,sys
-OUT=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'../web/art/kit'); I='#241a1c'
+OUT=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'../web/packs/taiwan/art/kit'); I='#241a1c'
 def s(w=3,c=I): return f'stroke="{c}" stroke-width="{w}" stroke-linejoin="round" stroke-linecap="round"'
 CAP=f'''<path d="M40 52v22q24 14 48 0V52z" fill="#2b3550" {s()}/><path d="M66 60q14-1 22-5v19q-9 5-22 6z" fill="#1c2438"/><path d="M64 24L112 45 64 66 16 45z" fill="#3e4c72" {s()}/><path d="M64 29L100 45 64 60z" fill="#5a6b98" opacity=".6"/>
 <path d="M64 45L98 53V72" fill="none" {s(7)}/><path d="M64 45L98 53V72" fill="none" {s(3.5,'#ffd23f')}/><path d="M93 71h10l3 17H90z" fill="#ffd23f" {s(2.5)}/><ellipse cx="64" cy="45" rx="5" ry="3" fill="#ffd23f" {s(2)}/>'''

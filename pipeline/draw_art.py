@@ -1,6 +1,6 @@
 # 画地图标志的立体小插画（SVG，透明底）。用法：python -I pipeline/draw_art.py [输出目录]
 import math,os,random,sys
-OUT=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'../web/art'); C=.866; INK='#1b1f27'
+OUT=sys.argv[1] if len(sys.argv)>1 else os.path.join(os.path.dirname(os.path.abspath(__file__)),'../web/packs/taiwan/art'); C=.866; INK='#1b1f27'
 def shade(c,f):
     r=[int(c[i:i+2],16) for i in (1,3,5)]
     r=[min(255,max(0,round(v*f if f<1 else v+(255-v)*(f-1)))) for v in r]; return '#%02x%02x%02x'%tuple(r)

@@ -1,6 +1,6 @@
 """验收：python -I checks/verify.py。任何一项不通过则退出码为 1。
 
-只读最终产物 web/data/hexes.json 和原始数据，不引用管线里的判断结果。
+只读最终产物 web/packs/taiwan/data/hexes.json 和原始数据，不引用管线里的判断结果。
 """
 import json
 import sys
@@ -29,7 +29,7 @@ def check(name, ok, detail):
         failed.append(name)
 
 
-doc = json.loads((ROOT / "web/data/hexes.json").read_text(encoding="utf-8"))
+doc = json.loads((ROOT / "web/packs/taiwan/data/hexes.json").read_text(encoding="utf-8"))
 hx = pd.DataFrame(doc["hexes"])
 cells = set(hx["h3"])
 
@@ -71,7 +71,7 @@ covered = part.area.sum() / land.area.sum()
 check("陆地覆盖率 > 99%", covered > 0.99, f"{covered:.2%}，其余是不足半格的海岸碎片")
 
 # 5 选举：格子加总与中选会公布的县市合计逐一核对
-for key, e in json.loads((ROOT / "web/data/elections.json").read_text(encoding="utf-8")).items():
+for key, e in json.loads((ROOT / "web/packs/taiwan/data/elections.json").read_text(encoding="utf-8")).items():
     got = [0.0] * len(e["candidates"])
     for votes in e["hexes"].values():
         for i, n in votes:
@@ -83,8 +83,8 @@ for key, e in json.loads((ROOT / "web/data/elections.json").read_text(encoding="
           f"{len(got)} 人，最大误差 {worst:.3%}，合计 {sum(got):,.0f} 票，覆盖 {len(e['hexes'])} 格")
 
 # 6 乡镇、县市资料：与官方总数核对，且每个乡镇至少有一格
-d = json.loads((ROOT / "web/data/districts.json").read_text(encoding="utf-8"))
-el = json.loads((ROOT / "web/data/elections.json").read_text(encoding="utf-8"))
+d = json.loads((ROOT / "web/packs/taiwan/data/districts.json").read_text(encoding="utf-8"))
+el = json.loads((ROOT / "web/packs/taiwan/data/elections.json").read_text(encoding="utf-8"))
 shown = set(zip(hx["county"], hx["town"]))
 check("每个乡镇市区都有格子", {(t["county"], t["town"]) for t in d["towns"]} == shown, f"{len(shown)} 个")
 check("乡镇人口加总与官方一致", sum(t["pop"] for t in d["towns"]) == ref, f"{sum(t['pop'] for t in d['towns']):,}")
@@ -101,7 +101,7 @@ import geopandas as gpd
 from shapely.geometry import Point
 v = gpd.read_parquet(ROOT / "pipeline/out/villages.parquet").to_crs(3826)
 area = dict(tuple(v.groupby(v["COUNTYNAME"] + v["TOWNNAME"])))
-ev = json.loads((ROOT / "web/data/events.json").read_text(encoding="utf-8"))
+ev = json.loads((ROOT / "web/packs/taiwan/data/events.json").read_text(encoding="utf-8"))
 places = [(e["title"], p) for e in ev["events"] for p in e["places"]]
 xy = {(p["lng"], p["lat"]): gpd.GeoSeries([Point(p["lng"], p["lat"])], crs=4326).to_crs(3826)[0] for _, p in places}
 off = [f"{t}/{p['name']}" for t, p in places
@@ -119,7 +119,7 @@ check("每件事都查得到当时的时代和执政者", all(x == sorted(x) and
       and all(len(a) == 10 and int(a[:4]) == e["year"] for a, e in zip(days, ev["events"])), f"{len(ev['rulers'])} 任")
 
 # 8 历届选举：每个政党得票与中选会县市资料相同，乡镇、县市两级加总一致
-past = json.loads((ROOT / "web/data/history.json").read_text(encoding="utf-8"))
+past = json.loads((ROOT / "web/packs/taiwan/data/history.json").read_text(encoding="utf-8"))
 top = pd.read_csv(ROOT / "raw/D6_election/history_county.csv", keep_default_na=False)
 bad, now = [], {t["county"] + t["town"] for t in d["towns"]}
 for key, e in past.items():
@@ -143,7 +143,7 @@ bad = [e["title"] for e in ev["events"] if e.get("type") not in kinds_ or not se
 check("事件都有类型，支线和选举连结有效", not bad, f"不符 {bad}")
 
 # 9 公投与投票率：乡镇加总与中选会县市资料、全国公告一致
-bal = json.loads((ROOT / "web/data/ballots.json").read_text(encoding="utf-8"))
+bal = json.loads((ROOT / "web/packs/taiwan/data/ballots.json").read_text(encoding="utf-8"))
 ref_top = pd.read_csv(ROOT / "raw/D7_referendum/ballots_county.csv").groupby("key")[["voted", "eligible", "agree", "disagree"]].sum()
 total = lambda rows: [sum(r[i] for r in rows if r) for i in (0, 1)]
 whole = lambda k: [a + sum(v[i] for v in bal["extra"].get(k, {}).values()) for i, a in enumerate(total(bal["turnout"][k]))]
@@ -172,7 +172,7 @@ for i, t in enumerate(bal["towns"]):
     jump += [(k, t) for (_, a), (k, b), (_, c) in zip(seq, seq[1:], seq[2:]) if b > 3000 and t[:3] not in ("金門縣", "連江縣") and not 0.8 < b / (a * c) ** 0.5 < 1.25]
 check("各乡镇选举人数逐届连续", not jump, f"不符 {jump[:6]}")
 # 年龄：乡镇加总等于官方各里总人口合计，且和投票率资料的选举人数相近（差别是投票资格要住满一定时间）
-age = json.loads((ROOT / "web/data/ages.json").read_text(encoding="utf-8"))
+age = json.loads((ROOT / "web/packs/taiwan/data/ages.json").read_text(encoding="utf-8"))
 month = {k: f"{int(m[:4]) - 1911}{m[5:]}" for k, m in age["months"].items()}
 bad = [k for k, rows in age["people"].items() if sum(map(sum, rows)) != int(pd.read_csv(ROOT / f"raw/D8_age/{month[k]}.csv")["people_total"].sum())]
 check("年龄层加总与官方总人口一致", not bad and age["towns"] == sorted(age["towns"]) and set(age["towns"]) == set(bal["towns"]), f"{len(age['people'])} 次；不符 {bad}")
@@ -182,25 +182,25 @@ check("20 岁以上人口与选举人数相近", not off, f"不符 {off[:6]}")
 check("接力图的数字合理，连到的事件存在", all(0 < s["old"] < s["young"] < 100 and s["event"] in {e["id"] for e in ev["events"]} for s in ev["relay"]["stops"]), f"{len(ev['relay']['stops'])} 站")
 check("事件连到的公投存在", all(e["ref"] in bal["votes"] for e in ev["events"] if "ref" in e), f"{sum(1 for e in ev['events'] if 'ref' in e)} 件")
 
-lm = json.loads((ROOT / "web/data/landmarks.json").read_text(encoding="utf-8"))["landmarks"]
+lm = json.loads((ROOT / "web/packs/taiwan/data/landmarks.json").read_text(encoding="utf-8"))["landmarks"]
 def gap(p):   # 离写明的乡镇多远（公尺）；港口、海上景点容许 1.5 公里
     q = gpd.GeoSeries([Point(p["lng"], p["lat"])], crs=4326).to_crs(3826)[0]
     return area[p["town"]].distance(q).min() if p["town"] in area else 1e9
 off = [f"{p['name']} {gap(p):.0f} m" for p in lm if gap(p) > (1500 if p["kind"] in ("port", "nature", "power") else 100)]
 check("地图标志都落在写明的乡镇", not off, f"{len(lm)} 个；不符 {off}")
 
-lost = sorted({p["art"] for p in lm if not (ROOT / f"web/art/{p['art']}.svg").exists()})
+lost = sorted({p["art"] for p in lm if not (ROOT / f"web/packs/taiwan/art/{p['art']}.svg").exists()})
 check("每个地图标志都有插画", not lost, f"{len({p['art'] for p in lm})} 张；缺 {lost}")
 
 inc = pd.read_csv(ROOT / "raw/D4_income/income.csv", encoding="utf-8-sig", dtype=str)
 units = {r.iloc[0].replace("臺", "台"): int(r.iloc[2]) for _, r in inc[inc["村里"] == "合計"].iterrows()}
-twn = json.loads((ROOT / "web/data/districts.json").read_text(encoding="utf-8"))["towns"]
+twn = json.loads((ROOT / "web/packs/taiwan/data/districts.json").read_text(encoding="utf-8"))["towns"]
 off = [t["county"] + t["town"] for t in twn if units.get((t["county"] + t["town"]).replace("臺", "台")) != t["filers"]]
 fog = sum(t["filers"] / t["pop"] < .15 for t in twn)
 check("报税户数与官方表一致，起雾的区是少数", not off and 20 <= fog <= 50, f"起雾 {fog} 个；不符 {off[:6]}")
 
 kit = {"young", "old", *(f"coin{i}" for i in range(1, 6)), "blue2", "blue3", "battle", "green2", "green3", "flipblue", "flipgreen", "native"}
-check("区标识的徽章齐全", kit == {p.stem for p in (ROOT / "web/art/kit").glob("*.svg")}, f"{len(kit)} 张")
+check("区标识的徽章齐全", kit == {p.stem for p in (ROOT / "web/packs/taiwan/art/kit").glob("*.svg")}, f"{len(kit)} 张")
 
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
 sys.exit(bool(failed))

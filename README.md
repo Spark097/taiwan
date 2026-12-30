@@ -7,12 +7,29 @@
 ```bash
 pip install -r requirements.txt
 python -I pipeline/fetch.py     # 下载原始数据到 raw/（约 230 MB，约 30 秒）
-python -I pipeline/build.py     # 重建 web/data/ 下的资料（约 20 秒）
+python -I pipeline/build.py     # 重建 web/packs/taiwan/data/ 下的资料（约 20 秒）
 python -I checks/verify.py      # 验收
+node checks/engine_test.mjs     # 引擎测试（不需要原始数据，部署前自动跑）
 python -m http.server -d web    # 打开 http://localhost:8000
 ```
 
 `web/` 是纯静态目录，前端库已放在 `web/vendor/`，推到 `main` 后由 `.github/workflows/pages.yml` 自动部署到 GitHub Pages（仓库 Settings → Pages 的 Source 须选 GitHub Actions）。底图是仓库自带的周边陆地轮廓，运行时不依赖任何外部服务。县市界和乡镇界常驻显示，放大后名称从县市换成乡镇。
+
+## 引擎与内容包
+
+```
+web/index.html        外壳：面板容器，按 ?pack=名称 载入内容包（默认 taiwan）
+web/engine/           和地区无关的引擎
+  grid.js             格子：H3 格 + 几层归属 → 各层边界、外框、名称位置、经纬度找格子
+  events.js           事件：地点归格、按格分组、回溯、类型符号
+  tracer.js           示踪：站点连成路线、逐站播放、小火车、控制条
+  sim.js              推演：可复现的随机数、几个群体占格、同一设定跑 N 次汇总
+  stack.js            图层栈：底色 + 至多一种叠加符号，第二种放不进去
+  atlas.js view.js app.js   插画拼图、地图与窄屏抽屉、载入内容包
+web/packs/taiwan/     第一个内容包：pack.js、pack.css、data/、art/
+```
+
+内容包导出 `title`、`map`（取景、缩放、底图）、`data`（要载入的资料档名）和 `start(view, data, base)`。`checks/engine_test.mjs` 用一块地中海上的假格子跑过格子、事件、示踪和推演（同种子结果相同、四个群体跑 30 次），并检查引擎源码里没有县市、选举、政党等台湾专用字眼。
 
 ## 数据
 
@@ -54,13 +71,13 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ## 按区显示
 
-- `pipeline/09_districts.py` 输出 `web/data/districts.json`：368 个乡镇市区、22 个县市的人口、面积、所得、得票。直接加总官方资料，不经过格子分摊
+- `pipeline/09_districts.py` 输出 `web/packs/taiwan/data/districts.json`：368 个乡镇市区、22 个县市的人口、面积、所得、得票。直接加总官方资料，不经过格子分摊
 - 乡镇所得是官方的每户申报所得中位数。县市和全台没有同口径的官方中位数，用各乡镇中位数按纳税单位数加权平均。申报所得反映居民收入，不代表当地产值
 - 每个乡镇至少有一格：台中市中区、高雄市新兴、前金、盐埕区不足一格，拿走自己占地最多的那一格，所以画得比实际大
 
 ## 历史事件
 
-`web/data/events.json` 是人工整理的，不由 `build.py` 生成，直接编辑即可。每条要有出处；说法不一的写在 `disputed`；没有查到精确坐标的地点标 `approx`。`verify.py` 会检查坐标是否落在写明的乡镇里。
+`web/packs/taiwan/data/events.json` 是人工整理的，不由 `build.py` 生成，直接编辑即可。每条要有出处；说法不一的写在 `disputed`；没有查到精确坐标的地点标 `approx`。`verify.py` 会检查坐标是否落在写明的乡镇里。
 
 **事件落在格子上**：每个地点归到坐标所在的格子（落在海上的挪到同乡镇最近的一格），一格一个符号：抗争是旗、镇压是铁窗、制度是投票箱，底色是类型颜色；几类混在一格就切成几块，角上的数字是件数。悬停看名称，点符号打开事件（多件就先列出来）。点任何格子、乡镇或县市，卡片里的「这里发生过的事」按时间倒序列出落在这里的事件。
 
@@ -74,17 +91,17 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 分成三层，互不影响：
 
-- **清单** `web/data/landmarks.json`：80 个地点，人工整理，分七类。`art` 指定用哪张图，`tier` 决定缩放到多大才出现（1 最先），`approx` 表示大致位置。坐标主要取自中文维基百科。
-- **插画** `web/art/*.svg`：45 张，35 张一地一图，10 张同类共用。换图只需替换同名文件（方形、透明底）。现有的由 `python -I pipeline/draw_art.py` 画出；重跑会覆盖同名文件。
+- **清单** `web/packs/taiwan/data/landmarks.json`：80 个地点，人工整理，分七类。`art` 指定用哪张图，`tier` 决定缩放到多大才出现（1 最先），`approx` 表示大致位置。坐标主要取自中文维基百科。
+- **插画** `web/packs/taiwan/art/*.svg`：45 张，35 张一地一图，10 张同类共用。换图只需替换同名文件（方形、透明底）。现有的由 `python -I pipeline/draw_art.py` 画出；重跑会覆盖同名文件。
 - **摆放** `web/index.html` 的 `badgeLayer()`：每个地标固定在坐标所在的格子正中，尺寸按公里算，大小始终和格子一致，随地图缩放；同一格有多个时在格内分位置摆。格子不足 15 像素时不画，放大后再出现。
 
-`web/art/cell/` 的 30 张格子画面（`python -I pipeline/draw_cells.py` 画出）原本给「地形」图层用，该图层已拿掉，目前没有用到。
+`web/packs/taiwan/art/cell/` 的 30 张格子画面（`python -I pipeline/draw_cells.py` 画出）原本给「地形」图层用，该图层已拿掉，目前没有用到。
 
 `verify.py` 会检查地点是否落在写明的乡镇、插画是否齐全。
 
 ## 选举图层
 
-- 村里得票按面积分摊到格子（`pipeline/08_election.py`），输出 `web/data/elections.json`。每位候选人的格子加总都与中选会县市合计核对过
+- 村里得票按面积分摊到格子（`pipeline/08_election.py`），输出 `web/packs/taiwan/data/elections.json`。每位候选人的格子加总都与中选会县市合计核对过
 - 颜色是该格得票最高者的政党，越暗表示差距越小。县市长选举只比较该格所属县市的候选人
 - 几个村合并开票的（连江、金门等）按村名拆开，按人口分。村界版本之后新设的里（2026 年 83 个，2024 年 40 个）在同乡镇内分摊，这些地方只有乡镇级的准确度
 - **云林县、花莲县是验票前的票数**：中选会 2026-12-18 公告了更正值，但选举资料库尚未更新。当选人不变，更正值写在页面提示里。资料库更新后重新下载、重建，并删掉 `08_election.py` 里对应的 `notes`
@@ -93,7 +110,7 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ### 历届选举
 
-`pipeline/10_history.py` 输出 `web/data/history.json`：1996 年起的总统、1994 年起的县市长、1995 年起的立委，连同最近两场共 26 场，都换算到今天的 368 个乡镇市区。
+`pipeline/10_history.py` 输出 `web/packs/taiwan/data/history.json`：1996 年起的总统、1994 年起的县市长、1995 年起的立委，连同最近两场共 26 场，都换算到今天的 368 个乡镇市区。
 
 - 只到乡镇一级：村里多次改编，旧资料对不到今天的村里，所以这些场次不能按格子看。
 - 县市长 2014 年以前分两年选，合成一场；1994 年用台湾省长加台北、高雄市长。改制前分开选的县市（如台中县、台中市）合看时按政党加总。
@@ -105,7 +122,7 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 公投和总统、县市长、立委并排切换；各场投票率在点开的卡片里展开看。
 
-`pipeline/11_ballots.py` 输出 `web/data/ballots.json`：2004 年起的 22 案全国性公投和 2022 年修宪复决，以及 26 场选举加公投的投票率，都到乡镇市区。
+`pipeline/11_ballots.py` 输出 `web/packs/taiwan/data/ballots.json`：2004 年起的 22 案全国性公投和 2022 年修宪复决，以及 26 场选举加公投的投票率，都到乡镇市区。
 
 - 官方题目常有双重否定，`CASES` 写明「同意」「不同意」各代表什么；画面上可展开官方题目。出现新公投时脚本会停下，提醒补上。
 - 「不跟党走」：以时间相近的那场选举（见 `CASES` 的 `ref`），用民进党得票率按票数加权做直线回归，推估各区同意率，再看实际差多少。只反映地区差异，不能推论个人。
@@ -115,7 +132,7 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ### 选举图上的区标识
 
-每个乡镇市区（或县市）用一个徽章表示一种因素，一次看一种，徽章图在 `web/art/kit/`，由 `python -I pipeline/draw_kit.py` 画出。都在网页里用现有数据算（`kitOf()`），没有另外的数据文件：
+每个乡镇市区（或县市）用一个徽章表示一种因素，一次看一种，徽章图在 `web/packs/taiwan/art/kit/`，由 `python -I pipeline/draw_kit.py` 画出。都在网页里用现有数据算（`kitOf()`），没有另外的数据文件：
 
 - **年龄**：青年 20–39 岁或老年 60 岁以上占 20 岁以上人口的比例，比各区平均多出半个标准差以上才标，徽章上写百分比；中年各区差别小，不标。没徽章就是接近平常的区（青 29、中 36、老 36，各区平均）。底色是谁赢，和年龄不一定有关。只有 2018 年起的选举有资料。
 - **所得**：2021 年每户申报所得中位数的全台排名，分五级。
@@ -136,9 +153,9 @@ python -m http.server -d web    # 打开 http://localhost:8000
 
 ### 年龄资料与接力图
 
-`web/data/ages.json`（`pipeline/12_ages.py`）是五次大选前各乡镇市区的户籍年龄结构，官方接口最早到 2018 年。选「年龄」徽章时，图例里的「越年轻的区，投给谁」把乡镇按年轻人比例排序、切成票数相等的五组来比较，只能说明各区的差别，不能推论个人。选票不分年龄，个人层面只有民调：`events.json` 的 `relay` 是 TVBS 各次选前民调的 20 多岁与 60 岁以上支持度，数字取自媒体报道摘要。
+`web/packs/taiwan/data/ages.json`（`pipeline/12_ages.py`）是五次大选前各乡镇市区的户籍年龄结构，官方接口最早到 2018 年。选「年龄」徽章时，图例里的「越年轻的区，投给谁」把乡镇按年轻人比例排序、切成票数相等的五组来比较，只能说明各区的差别，不能推论个人。选票不分年龄，个人层面只有民调：`events.json` 的 `relay` 是 TVBS 各次选前民调的 20 多岁与 60 岁以上支持度，数字取自媒体报道摘要。
 
-`web/data/events.json` 的每件事有 `type`（抗争、镇压、制度）；`roles` 把事件挂到人物支线（`threads`：柯文哲、韩国瑜、沈伯洋三人合看，民进党、国民党各成一条，用 `phases` 分阶段），`vote` 连到那场选举的地图。支线的串法是本站整理，不是学界定论。
+`web/packs/taiwan/data/events.json` 的每件事有 `type`（抗争、镇压、制度）；`roles` 把事件挂到人物支线（`threads`：柯文哲、韩国瑜、沈伯洋三人合看，民进党、国民党各成一条，用 `phases` 分阶段），`vote` 连到那场选举的地图。支线的串法是本站整理，不是学界定论。
 
 对照表 `pipeline/out/hex_vill_weights.parquet`（`h3, VILLCODE, area_m2, vill_share, hex_share`）由 `build.py` 生成，不进 git。代码第 9 位是 `G` 的是补上的缺口地块。
 

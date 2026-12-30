@@ -3,7 +3,7 @@ name: 部署到 GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "checks/engine_test.mjs", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: node checks/engine_test.mjs
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -1,4 +1,4 @@
-"""历次投票率与全国性公投，换算到今天的乡镇市区，输出 web/data/ballots.json。
+"""历次投票率与全国性公投，换算到今天的乡镇市区，输出 web/packs/taiwan/data/ballots.json。
 
 towns 是乡镇顺序；turnout[场次] 每项 [投票人数, 选举人数]，votes[案] 每项 [同意, 不同意]，都按这个顺序排。
 extra 是只有县市合计、没有分区数字的投票率。

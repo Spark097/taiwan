@@ -5,6 +5,8 @@
 > 阶段 2 之后的变动：拿掉了 `towers`（人口高楼）、`fog-*`（迷雾）和「原」角标；地图标志改为「地图上叠什么」里的独立选项（`marksOn()`），和区标识、事件三选一；窄屏改成上栏 + 下方抽屉（`place()`、`drawTabs()`）。
 >
 > 阶段 3 之后：事件圆点（ScatterplotLayer）换成格子上的符号（IconLayer `events` + 件数 `event-count`）；每个地点载入时算出 `p.cell`、`p.spot`（格心），`eventCells()` 按格子分组，`eventsIn(r)` 给卡片做回溯。下文行号仍指阶段 1 的版本。
+>
+> 阶段 4 之后：`index.html` 只剩外壳；原 `start()` 搬到 `web/packs/taiwan/pack.js`，数据和插画搬到 `web/packs/taiwan/{data,art}/`。从中抽出的引擎在 `web/engine/`（见 README「引擎与内容包」）：§3.3 的边界、外框、名称位置 → `grid.js`；事件归格、分组、回溯 → `events.js`；§2.2 的 `rail/train` 与坐火车播放 → `tracer.js`；§2.2 的图层顺序 → `stack.js`（底色、叠加符号的 under/mid/over 三段、边框、名称）；窄屏抽屉、防挤、提示框位置 → `view.js`。`#reign` 改名 `#era`。§4 的耦合清单中，台湾专用的部分都留在 pack.js。
 
 ## 0. 总览
 

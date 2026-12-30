@@ -1,4 +1,4 @@
-"""合并各步结果，输出 web/data/hexes.json。缺失值写 null。"""
+"""合并各步结果，输出 web/packs/taiwan/data/hexes.json。缺失值写 null。"""
 import json
 from datetime import datetime, timezone
 

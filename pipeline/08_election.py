@@ -1,4 +1,4 @@
-"""村里级得票按面积分摊到格子，输出 web/data/elections.json。
+"""村里级得票按面积分摊到格子，输出 web/packs/taiwan/data/elections.json。
 
 votes(hex, 候选人) = Σ votes(vill, 候选人) × vill_share(hex, vill)
 

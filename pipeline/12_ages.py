@@ -1,4 +1,4 @@
-"""各乡镇市区在五次大选时的年龄结构 → web/data/ages.json"""
+"""各乡镇市区在五次大选时的年龄结构 → web/packs/taiwan/data/ages.json"""
 import json
 
 import pandas as pd

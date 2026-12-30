@@ -9,7 +9,7 @@ from shapely.geometry import Polygon
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "raw"
 OUT = ROOT / "pipeline" / "out"
-WEB_DATA = ROOT / "web" / "data"
+WEB_DATA = ROOT / "web" / "packs" / "taiwan" / "data"
 OUT.mkdir(parents=True, exist_ok=True)
 WEB_DATA.mkdir(parents=True, exist_ok=True)
 

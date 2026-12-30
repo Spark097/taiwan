@@ -1,7 +1,7 @@
 # 画格子画面（树林、山、农田、村镇、城市），每张正好铺在一个六边形格子里。
-# 用法：python -I pipeline/draw_cells.py   → web/art/cell/*.svg
+# 用法：python -I pipeline/draw_cells.py   → web/packs/taiwan/art/cell/*.svg
 import math, random, pathlib
-OUT = pathlib.Path(__file__).resolve().parent.parent / 'web/art/cell'; INK = '#1f2a1c'
+OUT = pathlib.Path(__file__).resolve().parent.parent / 'web/packs/taiwan/art/cell'; INK = '#1f2a1c'
 # 台湾一带 H3 res 7 格子的实际形状：各顶点的方位角和半径（米）；画布 256 = 2900 米，四周各留 32 给高出格子的部分
 HEX = [(128 + r*256/2900*math.cos(math.radians(t)), 128 - r*256/2900*math.sin(math.radians(t))) for t, r in ((-25,1340),(39,1258),(100,1370),(155,1340),(219,1258),(280,1370))]
 HP = 'M' + 'L'.join('%.1f %.1f' % p for p in HEX) + 'Z'
