@@ -199,7 +199,7 @@ off = [t["county"] + t["town"] for t in twn if units.get((t["county"] + t["town"
 fog = sum(t["filers"] / t["pop"] < .15 for t in twn)
 check("报税户数与官方表一致，起雾的区是少数", not off and 20 <= fog <= 50, f"起雾 {fog} 个；不符 {off[:6]}")
 
-kit = {"young", "middle", "old", *(f"coin{i}" for i in range(1, 6)), "blue2", "blue3", "battle", "green2", "green3", "flipblue", "flipgreen", "native"}
+kit = {"young", "old", *(f"coin{i}" for i in range(1, 6)), "blue2", "blue3", "battle", "green2", "green3", "flipblue", "flipgreen", "native"}
 check("区标识的徽章齐全", kit == {p.stem for p in (ROOT / "web/art/kit").glob("*.svg")}, f"{len(kit)} 张")
 
 print("\n" + ("全部通过" if not failed else f"未通过：{failed}"))
