@@ -3,7 +3,7 @@ name: 部署到 GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["web/**", "checks/engine_test.mjs", "pipeline/europe.py", ".github/workflows/pages.yml"]
+    paths: ["web/**", "checks/engine_test.mjs", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:

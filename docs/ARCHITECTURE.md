@@ -8,7 +8,7 @@
 >
 > 阶段 4 之后：`index.html` 只剩外壳；原 `start()` 搬到 `web/packs/taiwan/pack.js`，数据和插画搬到 `web/packs/taiwan/{data,art}/`。从中抽出的引擎在 `web/engine/`（见 README「引擎与内容包」）：§3.3 的边界、外框、名称位置 → `grid.js`；事件归格、分组、回溯 → `events.js`；§2.2 的 `rail/train` 与坐火车播放 → `tracer.js`；§2.2 的图层顺序 → `stack.js`（底色、叠加符号的 under/mid/over 三段、边框、名称）；窄屏抽屉、防挤、提示框位置 → `view.js`。`#reign` 改名 `#era`。§4 的耦合清单中，台湾专用的部分都留在 pack.js。
 >
-> 阶段 5：`sim.js` 改成按编号 0…N-1 和定长数组运算（`space()` 预先算好连接，可带权重表示海路），`simulate` 可每隔几回合存一帧供回放和逐格回溯；第一个推演内容包 `web/packs/punish/`，见 README。
+> 阶段 5：`sim.js` 改成按编号 0…N-1 和定长数组运算（`space()` 预先算好连接，可带权重表示海路），`simulate` 可每隔几回合存一帧供回放和逐格回溯；第一个推演内容包后来搬到独立仓库 spark097/europe-sim。
 
 ## 0. 总览
 

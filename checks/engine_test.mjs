@@ -1,5 +1,6 @@
-// 引擎测试：用一块和台湾无关的假格子（地中海上随便一处）跑格子、事件、示踪、推演，
-// 再用欧洲格子跑「惩罚」内容包的规则；并检查引擎源码里没有台湾专用的字眼。执行：node checks/engine_test.mjs
+// 引擎测试：用一块假格子（地中海上随便一处）跑格子、事件、示踪、推演；
+// 并检查引擎和地区、题材无关：源码里不能有任何内容包的专用字眼（台湾地图的县市、选举，或惩罚推演的尼采、偿还）。
+// 同一份引擎也用在欧洲推演地图（spark097/europe-sim），两边的这个测试应保持一致。执行：node checks/engine_test.mjs
 import { createRequire } from 'node:module';
 import { readFileSync, readdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
@@ -87,23 +88,12 @@ ok('推演：晚出场的群体在 enter 之前不动', () => {
   assert.equal(r.counts[5][3], 1);   // 丁第 9 回合才出场，第 5 回合还只有起点一格
 });
 
-// 第一个推演内容包：欧洲格子上的「惩罚」，同种子可复现、30 次的结局不只一种
-const R = await import('../web/packs/punish/rule.js');
-const eu = JSON.parse(readFileSync(new URL('../web/packs/punish/data/cells.json', import.meta.url)));
-ok('惩罚：欧洲格子上跑 30 次', () => {
-  const g = makeGrid(eu.cells.map(h3 => ({ h3 }))), s = space(eu.cells, R.links(g, eu.sea)), cfg = R.config(s);
-  assert.deepEqual(simulate({ ...cfg, seed: 11 }).owner, simulate({ ...cfg, seed: 11 }).owner);
-  const runs = runMany(R.RUNS, cfg), w = wins(runs, R.GROUPS.length);
-  assert.equal(runs.length, 30);
-  assert.ok(w.filter(n => n > 0).length >= 2, '30 次的结局都一样：' + w);
-  assert.equal(runs[0].frames.length, R.TURNS / R.EVERY + 1);
-});
 ok('图层栈：只能叠一种符号', () => {
   assert.deepEqual(stack({ base: 'b', overlay: { under: ['u'], over: ['o'] }, chrome: ['c'], labels: ['l'] }), ['b', 'u', 'c', 'l', 'o']);
   assert.throws(() => stack({ base: 'b', overlay: [{}, {}] }));
 });
-ok('引擎不认得台湾', () => {
-  const banned = /台湾|臺灣|taiwan|\b(county|counties|towns?|elections?|party|parties|kmt|dpp)\b|县|乡|选举|政党/i;
+ok('引擎不认得任何内容包', () => {
+  const banned = /台湾|臺灣|taiwan|\b(county|counties|towns?|elections?|party|parties|kmt|dpp)\b|县|乡|选举|政党|惩罚|尼采|偿还|赎罪|punish|nietzsche/i;
   for (const f of readdirSync(engine)) {
     readFileSync(new URL(f, engine), 'utf8').split('\n').forEach((line, i) => assert.ok(!banned.test(line), `${f}:${i + 1} ${line.trim()}`));
   }
