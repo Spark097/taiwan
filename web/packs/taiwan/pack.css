@@ -65,3 +65,4 @@
 #legend .tokens img.ropekey { display:block; width:170px; height:auto; margin:4px auto; }
 #legend .rope { display:block; width:100%; margin:2px 0 6px; }
 #legend .tokens .group { display:flex; align-items:center; gap:6px; } #legend .tokens .group > span { flex:none; width:26px; font-size:11px; color:var(--dim); } #legend .tokens .group .seg { flex:1; margin:2px 0; }
+#legend .tide .sum { margin-top:5px; font-size:12.5px; } #legend .tide .sum b { display:inline; font-size:12.5px; color:#ffd23f; } #legend .tide .groups { margin-top:4px; } #legend .tide .groups .line { font-size:12px; } #legend .tide .groups .line i { white-space:nowrap; font-style:normal; }

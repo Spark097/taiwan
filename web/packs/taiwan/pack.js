@@ -678,8 +678,36 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   function tide() {
     const key = state.election, past = formerOf(key).map(e => gap(null, e.key)).filter(v => v != null), to = gap(null, key);
     if (to == null || !past.length) return '';
-    const from = past.reduce((a, b) => a + b) / past.length, m = to - from;
-    return `<div class="tide"><b>全台大潮：${Math.abs(m) < .5 ? '几乎没动' : `往${m > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(m))} 点`}</b><span class="note keep">原本${lead(from)}，这次${lead(to)}。各区的箭头多半跟着大潮走，比大潮移得更多或反方向的区才特别</span></div>`;
+    const from = past.reduce((a, b) => a + b) / past.length, m = to - from, say = v => Math.abs(v) < .5 ? '几乎没动' : `往${v > 0 ? '蓝' : '绿'}移 ${Math.round(Math.abs(v))} 点`;
+    const groups = groupMoves(key), [hi, lo] = groups.length > 1 ? [groups[0], groups.at(-1)] : [];
+    // 一句结论：哪一类区移得最多、哪一类最少（按大潮的方向排）
+    const back = Math.sign(lo?.move || 0) === -Math.sign(m) && Math.abs(lo.move) >= .5;
+    const line = hi ? `<div class="sum">这场${m > 0 ? '往蓝' : '往绿'}最多的是<b>${hi.name}</b>（${say(hi.move)}）；${back ? '反而' : '最少的是'}<b>${lo.name}</b>${back ? '' : '（'}${say(lo.move)}${back ? '' : '）'}</div>` : '';
+    return `<div class="tide"><b>全台大潮：${say(m)}</b><span class="note keep">原本${lead(from)}，这次${lead(to)}。各区的箭头多半跟着大潮走，比大潮移得更多或反方向的区才特别</span>${line}
+      ${hi ? `<details class="note groups"><summary>各类区移了多少</summary>${groups.map(g => `<div class="line"><span>${g.name}<span class="note">（${g.n} 区）</span></span><i>${Math.abs(g.move) < .5 ? '没动' : `往${g.move > 0 ? '蓝' : '绿'} ${Math.round(Math.abs(g.move))}`}</i></div>`).join('')}<div class="note">把同一类区的票加起来比，只算两场都是两党对决的区；只看得出地区差异，不代表个人怎么投</div></details>` : ''}</div>`;
+  }
+  // 几类区：地理、人多人少、所得、年龄、原乡；每类把票加起来，像全台一样算移了几点
+  const REGION = { 北部: ['台北市', '新北市', '基隆市', '桃園市', '新竹市', '新竹縣', '宜蘭縣'], 中部: ['苗栗縣', '台中市', '彰化縣', '南投縣', '雲林縣'],
+    南部: ['嘉義市', '嘉義縣', '台南市', '高雄市', '屏東縣'], 东部: ['花蓮縣', '台東縣'], 离岛: ['澎湖縣', '金門縣', '連江縣'] };
+  function groupGap(list, key) {
+    const sum = {}; let all = 0;
+    for (const t of list) for (const v of result(t, key)?.rows || []) { sum[v.c.party] = (sum[v.c.party] || 0) + v.n; all += v.n; }
+    return sum[KMT] && sum[DPP] ? (sum[KMT] - sum[DPP]) / all * 100 : null;
+  }
+  function groupMoves(key) {
+    const list = [...towns.values()], sorted = (f, n) => list.filter(t => f(t) != null).sort((a, b) => f(a) - f(b)).slice(0, n);
+    const cut = Math.round(list.length / 5), at = agesFor(key), young = t => genShare(t.ages[at], GEN[0]), old = t => genShare(t.ages[at], GEN[2]);
+    const sets = [...Object.entries(REGION).map(([name, c]) => [name, list.filter(t => c.includes(t.county))]),
+      ['10 万人以上的区', list.filter(t => t.pop >= 1e5)], ['2 万人以下的区', list.filter(t => t.pop < 2e4)],
+      ['所得最高的两成', sorted(t => t.income == null ? null : -t.income, cut)], ['所得最低的两成', sorted(t => t.income, cut)],
+      ...(at ? [['青年最多的两成', sorted(t => t.ages?.[at] ? -young(t) : null, cut)], ['老年最多的两成', sorted(t => t.ages?.[at] ? -old(t) : null, cut)]] : []),
+      ['山地原住民乡', list.filter(t => NATIVE.has(t.id))]];
+    const tide = gap(null, key) - formerOf(key).map(e => gap(null, e.key)).filter(v => v != null).reduce((a, b, _, all) => a + b / all.length, 0);
+    const both = t => gap(t, key) != null && formerOf(key).every(e => gap(t, e.key) != null);   // 两场都是两党对决的区才比
+    return sets.map(([name, all]) => {
+      const ts = all.filter(both), to = groupGap(ts, key), past = formerOf(key).map(e => groupGap(ts, e.key)).filter(v => v != null);
+      return to == null || !past.length || ts.length < 8 ? null : { name, n: ts.length, move: to - past.reduce((a, b) => a + b) / past.length };
+    }).filter(Boolean).sort((a, b) => (b.move - a.move) * Math.sign(tide || 1));
   }
   // 常驻层的图例：高楼、原乡点线、雾（这一视图有雾才写）
   function standingKey(u) {
@@ -1410,5 +1438,5 @@ export function start(view, [{ meta, hexes }, recent, districts, history, { kind
   drawEvents();
   update();
   if (phone.matches) goHome(0);   // 抽屉填满内容后地图变矮，重新取景
-  window.__civ = { map, overlay, hexes, state };
+  window.__civ = { map, overlay, hexes, state, groupMoves };
 }

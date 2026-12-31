@@ -65,6 +65,15 @@ function ropes(key) {
     return total && third / total >= .25;
   }).length;
 }
+// 每场一句结论：北部各区（两场都是两党对决的）票加起来，这场减上一场的两党差距
+function northMove(key, prev) {
+  const north = ['台北市', '新北市', '基隆市', '桃園市', '新竹市', '新竹縣', '宜蘭縣'];
+  const tally = (t, k) => { const rows = (k in recent ? t.votes[k] : all[k].towns[t.county + t.town]) || [], s = { b: 0, g: 0, a: 0 };
+    for (const [i, n] of rows) { const party = all[k].candidates[i].party; s.a += n; if (party === '中國國民黨') s.b += n; if (party === '民主進步黨') s.g += n; } return s; };
+  const ts = towns.filter(t => north.includes(t.county) && [key, prev].every(k => { const s = tally(t, k); return s.b && s.g; }));
+  const g = k => { const s = ts.map(t => tally(t, k)).reduce((x, y) => ({ b: x.b + y.b, g: x.g + y.g, a: x.a + y.a })); return (s.b - s.g) / s.a * 100; };
+  return Math.round(g(key) - g(prev));
+}
 // 公投箭头：用该场选举各区民进党得票率，按票数加权画直线推估同意率；实际减推估就是箭头
 const ballots = load('ballots');
 function refArrows(key) {
@@ -201,6 +210,14 @@ const checks = {
       }
     }
     ok(seen === Object.keys(all).length, `应有 ${Object.keys(all).length} 场，只看到 ${seen} 场`);
+    // 一句结论：图例的「北部」移动点数和另算的一致
+    for (const [kind, key, prev] of [['mayor', 'mayor2026', 'mayor2022'], ['president', 'president2024', 'president2020']]) {
+      await pick(p, 'kind-of', kind); await pick(p, 'election', key); await p.waitForTimeout(400);
+      const txt = await p.$eval('#legend .tide', e => { e.querySelector('details')?.setAttribute('open', ''); return e.innerText; });
+      ok(/这场往[蓝绿]最多的是/.test(txt), key + '：图例应有一句结论');
+      const m = txt.match(/北部（\d+ 区）\s*(?:往([蓝绿]) (\d+)|没动)/), got = m ? (m[1] ? (m[1] === '蓝' ? 1 : -1) * m[2] : 0) : null, want = northMove(key, prev);
+      ok(got === want || (got === 0 && Math.abs(want) < 1), `${key} 北部：画面 ${got}，另算 ${want}`);
+    }
     // 拔河绳：第三人 ≥ 25% 的区数和另算的一致；底色不再有「民进党 ±」
     ok(!(await p.$('#legend [data-trend]')), '「民进党 ±」底色应已拿掉');
     await pick(p, 'kind-of', 'president');
